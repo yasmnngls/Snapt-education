@@ -35,7 +35,8 @@ export function drawingBounds(annotation: Annotation): Rect | null {
     right = Math.max(right, point.x);
     bottom = Math.max(bottom, point.y);
   }
-  const pad = annotation.width / 2;
+  const highlight = annotation.type === 'stroke' && annotation.tool === 'highlight';
+  const pad = annotation.width * (highlight ? 1.4 : 0.5);
   return { x: left - pad, y: top - pad, w: right - left + pad * 2, h: bottom - top + pad * 2 };
 }
 
