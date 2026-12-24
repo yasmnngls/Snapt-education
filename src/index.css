@@ -1514,6 +1514,8 @@ label:focus-within {
   .chat-bubble { max-width: 100%; font-size: 0.84rem; padding: 0.4rem 0.65rem; }
 
   .zoom-pill { bottom: 0.6rem; }
+  /* The slide is too small here for the control to sit on it. Pinch still zooms. */
+  .studio[data-reserve="half"] .zoom-pill { display: none; }
 }
 
 @media (max-width: 1100px) and (min-width: 761px) and (orientation: portrait) {
@@ -1568,15 +1570,17 @@ label:focus-within {
 
 /* Fingers, not cursors: hit areas of at least 44px. */
 @media (pointer: coarse) {
-  .icon-btn { width: 2.75rem; height: 2.75rem; }
-  .tool-btn { min-width: 2.75rem; height: 2.75rem; }
-  .size-btn { min-width: 2.5rem; height: 2.5rem; }
+  .icon-btn,
+  .note-actions .icon-btn,
+  .send-btn { width: 44px; height: 44px; }
+  .tool-btn,
+  .size-btn,
+  .zoom-pill button { min-width: 44px; height: 44px; }
   .swatch { position: relative; margin: 0 0.35rem; }
   .swatch::after { content: ""; position: absolute; inset: -0.6rem -0.35rem; }
-  .chip { padding: 0.55rem 0.85rem; }
-  .note-check { width: 1.6rem; height: 1.6rem; }
-  .note-actions .icon-btn { width: 2.5rem; height: 2.5rem; }
-  .zoom-pill button { height: 2.5rem; min-width: 2.5rem; }
+  .chip { min-height: 44px; padding: 0.55rem 0.85rem; }
+  .note-check { width: 24px; height: 24px; }
+  .note-check::before { content: ""; position: absolute; inset: -10px; }
   .side-slide { padding: 0.55rem; }
   input,
   textarea,

@@ -21,6 +21,7 @@ type AssistInput = {
   draft: ChatDraft | null;
   blocks: DetectedBlock[];
   taken: { x: number; y: number }[];
+  avoid?: Rect[];
   slideWidth: number;
   slideHeight: number;
 };
@@ -66,6 +67,7 @@ function draftAt(text: string, input: AssistInput, hint?: string): ChatDraft {
     text,
     blocks: input.blocks,
     taken: input.taken,
+    avoid: input.avoid,
     slideWidth: input.slideWidth,
     slideHeight: input.slideHeight,
     hint,
@@ -123,7 +125,7 @@ export function assist(input: AssistInput): AssistResult {
     if (!input.draft?.text.trim()) {
       return { say: 'Write a note first, then I can refine it.', draft: input.draft, confirm: false };
     }
-    const text = clearer(shorten(input.draft.text));
+    const text = clearer(input.draft.text);
     return {
       say: 'Refined the wording on the slide. Click OK when it sounds right.',
       draft: { ...input.draft, text },

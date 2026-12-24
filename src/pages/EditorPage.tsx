@@ -4,6 +4,7 @@ import Icon from '../components/Icon';
 import SaveStatus from '../components/SaveStatus';
 import ToolIcon from '../components/ToolIcon';
 import { db } from '../db';
+import { drawingBounds } from '../editor/geometry';
 import { useAutosave } from '../editor/autosave';
 import EditorSidebar, { slideTitle } from '../editor/EditorSidebar';
 import { useAnnotationHistory } from '../editor/history';
@@ -210,15 +211,26 @@ function EditorWorkspace({
   const slideIndex = Math.max(0, siblings.findIndex((row) => row.id === slide.id));
   const title = slideTitle({ ...slide, reading: reading ?? undefined }, slideIndex);
 
+  const drawings = useMemo(
+    () => history.annotations.flatMap((annotation) => drawingBounds(annotation) ?? []),
+    [history.annotations],
+  );
+
   const drafts = useMemo(() => {
     if (!reading) return [];
     const placedBlockIds = suggested.flatMap((note) => (note.sourceBlockId ? [note.sourceBlockId] : []));
+    const settled = new Set([...placedBlockIds, ...reading.dismissedBlockIds]);
+    const movedDrafts = reading.blocks.flatMap((block) => {
+      const { x, y } = draftEdits[`suggest-${block.id}`] ?? {};
+      return x === undefined || y === undefined || settled.has(block.id) ? [] : [{ x, y }];
+    });
     const placedText = new Set(suggested.map((note) => note.text.trim().toLowerCase()));
     return suggestNotes({
       blocks: reading.blocks,
       dismissedBlockIds: reading.dismissedBlockIds,
       placedBlockIds,
-      taken: textNotes.map((note) => ({ x: note.x, y: note.y })),
+      taken: [...textNotes.map((note) => ({ x: note.x, y: note.y })), ...movedDrafts],
+      avoid: drawings,
       slideWidth: slide.width,
       slideHeight: slide.height,
     })
@@ -323,6 +335,7 @@ function EditorWorkspace({
         draft: chatDraft,
         blocks,
         taken,
+        avoid: drawings,
         slideWidth: slide.width,
         slideHeight: slide.height,
       });
