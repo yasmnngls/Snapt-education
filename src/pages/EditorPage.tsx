@@ -18,7 +18,7 @@ import { loadHandProfile, saveHandProfile } from '../hand/profile';
 import { handStyle } from '../hand/styles';
 import ReviewPanel, { type PanelTab } from '../read/ReviewPanel';
 import { recognizeSlide } from '../read/ocr';
-import { draftToPreview, noteFromDraft, suggestNotes, type NoteDraft } from '../read/suggest';
+import { draftToPreview, keepBlockIds, noteFromDraft, suggestNotes, type NoteDraft } from '../read/suggest';
 import type {
   ClassRecord,
   DetectedBlock,
@@ -28,6 +28,8 @@ import type {
   SlideRecord,
   TextAnnotation,
 } from '../types';
+
+type DraftEdit = Partial<Pick<NoteDraft, 'text' | 'x' | 'y'>>;
 
 const TOOLS: { id: Tool; label: string; shortcut: string }[] = [
   { id: 'pan', label: 'Move', shortcut: 'M' },
@@ -101,7 +103,7 @@ function EditorWorkspace({
   const [focusId, setFocusId] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
-  const [draftEdits, setDraftEdits] = useState<Record<string, string>>({});
+  const [draftEdits, setDraftEdits] = useState<Record<string, DraftEdit>>({});
   const [chatBusy, setChatBusy] = useState(false);
   const [chatDraft, setChatDraft] = useState<ChatDraft | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -221,7 +223,7 @@ function EditorWorkspace({
       slideHeight: slide.height,
     })
       .filter((draft) => !placedText.has(draft.text.trim().toLowerCase()))
-      .map((draft) => ({ ...draft, text: draftEdits[draft.id] ?? draft.text }));
+      .map((draft) => ({ ...draft, ...draftEdits[draft.id] }));
   }, [draftEdits, history.annotations, reading, slide.height, slide.width]);
 
   const previews = useMemo(
@@ -249,13 +251,21 @@ function EditorWorkspace({
       setReadError(null);
       setProgress(0);
       try {
-        const blocks = await recognizeSlide(slide.imageBlob, slide.width, slide.height, setProgress);
-        const next: SlideReading = { blocks, dismissedBlockIds: [], readAt: Date.now() };
+        const found = await recognizeSlide(slide.imageBlob, slide.width, slide.height, setProgress);
+        // Merge with the saved reading: the student may have reopened the slide and dismissed notes meanwhile.
+        const next = await db.transaction('rw', db.slides, async () => {
+          const saved = (await db.slides.get(slide.id))?.reading;
+          const merged: SlideReading = {
+            blocks: keepBlockIds(saved?.blocks ?? [], found),
+            dismissedBlockIds: saved?.dismissedBlockIds ?? [],
+            readAt: Date.now(),
+          };
+          await db.slides.update(slide.id, { reading: merged, updatedAt: Date.now() });
+          return merged;
+        });
         setReading(next);
-        setDraftEdits({});
         setSiblings((rows) => rows.map((row) => (row.id === slide.id ? { ...row, reading: next } : row)));
-        await db.slides.update(slide.id, { reading: next, updatedAt: Date.now() });
-        return blocks;
+        return next.blocks;
       } catch (err) {
         setReadError(err instanceof Error ? err.message : 'Snapt could not read this slide.');
         return null;
@@ -357,7 +367,8 @@ function EditorWorkspace({
 
   function unplace(note: TextAnnotation) {
     if (note.sourceBlockId) {
-      setDraftEdits((current) => ({ ...current, [`suggest-${note.sourceBlockId}`]: note.text }));
+      const { text, x, y } = note;
+      setDraftEdits((current) => ({ ...current, [`suggest-${note.sourceBlockId}`]: { text, x, y } }));
     }
     history.commit(history.annotations.filter((annotation) => annotation.id !== note.id));
   }
@@ -580,7 +591,7 @@ function EditorWorkspace({
         inkFromSample={!!profile?.inkFromSample}
         sampleUrl={sampleUrl}
         onFocus={setFocusId}
-        onDraftText={(id, text) => setDraftEdits((current) => ({ ...current, [id]: text }))}
+        onDraftText={(id, text) => setDraftEdits((current) => ({ ...current, [id]: { ...current[id], text } }))}
         onPlace={(draft) => placeDrafts([draft])}
         onPlaceAll={() => placeDrafts(drafts)}
         onDismiss={(draft) => void dismiss(draft.blockId)}

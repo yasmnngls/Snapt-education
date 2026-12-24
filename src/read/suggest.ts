@@ -83,6 +83,38 @@ export function blocksFromLines(lines: OcrLine[], slideWidth: number, slideHeigh
   return blocks;
 }
 
+const SAME_LINE_OVERLAP = 0.5;
+
+function overlapRatio(a: Rect, b: Rect) {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  if (w <= 0 || h <= 0) return 0;
+  return (w * h) / (a.w * a.h + b.w * b.h - w * h);
+}
+
+/**
+ * Dismissals, edited suggestions and placed notes all point at block ids. Reading a
+ * slide again gives its lines new ids, so lines found in the same place keep their old one.
+ */
+export function keepBlockIds(previous: DetectedBlock[], next: DetectedBlock[]): DetectedBlock[] {
+  const pairs = next
+    .flatMap((block, index) => previous.map((old) => ({ index, id: old.id, ratio: overlapRatio(old, block) })))
+    .filter((pair) => pair.ratio >= SAME_LINE_OVERLAP)
+    .sort((a, b) => b.ratio - a.ratio);
+  const kept = new Map<number, string>();
+  const used = new Set<string>();
+  for (const { index, id } of pairs) {
+    if (kept.has(index) || used.has(id)) continue;
+    kept.set(index, id);
+    used.add(id);
+  }
+  const oldIds = new Set(previous.map((block) => block.id));
+  return next.map((block, index) => {
+    const id = kept.get(index) ?? (oldIds.has(block.id) ? crypto.randomUUID() : block.id);
+    return { ...block, id };
+  });
+}
+
 function overlaps(
   x: number,
   y: number,
