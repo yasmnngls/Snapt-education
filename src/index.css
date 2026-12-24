@@ -369,6 +369,17 @@ label:focus-within {
 .file-button { cursor: pointer; }
 .file-button input { display: none; }
 
+.backup {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.backup h2 { margin: 0; font-family: var(--display); font-size: 1.15rem; }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+.backup-file { position: relative; }
+.backup-file[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+
 /* ——— Capture ——— */
 
 .capture {
@@ -1578,6 +1589,7 @@ label:focus-within {
   .zoom-pill button { min-width: 44px; height: 44px; }
   .swatch { position: relative; margin: 0 0.35rem; }
   .swatch::after { content: ""; position: absolute; inset: -0.6rem -0.35rem; }
+  .backup-actions > * { min-height: 44px; }
   .chip { min-height: 44px; padding: 0.55rem 0.85rem; }
   .note-check { width: 24px; height: 24px; }
   .note-check::before { content: ""; position: absolute; inset: -10px; }
