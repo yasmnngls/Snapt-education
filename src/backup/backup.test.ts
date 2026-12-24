@@ -66,3 +66,36 @@ it('rejects other files and cut-off backups without changing anything', async ()
   await expect(restoreBackup(backup.slice(0, 40))).rejects.toThrow('damaged');
   expect(await db.classes.count()).toBe(0);
 });
+
+it('restores a handwriting sample whose file type is unknown', async () => {
+  await db.profile.update('local', { sampleBlob: new Blob(['ink']) });
+  const backup = await createBackup();
+  await clear();
+  expect(await restoreBackup(backup)).toEqual({ added: 2, kept: 0 });
+  expect(await (await db.profile.get('local'))?.sampleBlob?.text()).toBe('ink');
+});
+
+it('restores a kept slide, an older slide and a read slide from one file', async () => {
+  const { draftEdits: _, ...older } = slide('s3', 'third image');
+  const block = { id: 'a', text: 'Mitosis', x: 1, y: 2, w: 3, h: 4, confidence: 90 };
+  const reading = { blocks: [block], dismissedBlockIds: ['a'], readAt: 1 };
+  await db.slides.bulkAdd([older, { ...slide('s4', '4'), reading }]);
+  const backup = await createBackup();
+  await db.slides.bulkDelete(['s3', 's4']);
+  expect(await restoreBackup(backup)).toEqual({ added: 2, kept: 2 });
+  expect(await (await db.slides.get('s3'))?.imageBlob.text()).toBe('third image');
+  expect((await db.slides.get('s4'))?.reading).toEqual(reading);
+});
+
+it.each([
+  ['annotations', [null]],
+  ['annotations', [{ id: 'x', type: 'stroke' }]],
+  ['reading', {}],
+  ['draftEdits', { a: { text: 5 } }],
+])('rejects a slide with broken %s: %j', async (field, value) => {
+  await db.slides.update('s1', { [field]: value } as object);
+  const backup = await createBackup();
+  await clear();
+  await expect(restoreBackup(backup)).rejects.toThrow('damaged');
+  expect(await db.slides.count()).toBe(0);
+});

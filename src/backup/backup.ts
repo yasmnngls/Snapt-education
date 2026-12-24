@@ -50,8 +50,49 @@ export async function createBackup(): Promise<Blob> {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+// Any type is fine: a browser leaves it empty when it does not know the file extension.
 const isImage = (value: unknown) =>
-  isRecord(value) && isNumber(value.size) && value.size >= 0 && isText(value.type) && value.type.startsWith('image/');
+  isRecord(value) && isNumber(value.size) && value.size >= 0 && isText(value.type);
+const hasNumbers = (value: Record<string, unknown>, keys: string[]) => keys.every((key) => isNumber(value[key]));
+const isRect = (value: unknown) => isRecord(value) && hasNumbers(value, ['x', 'y', 'w', 'h']);
+
+function isAnnotation(value: unknown) {
+  if (!isRecord(value) || !isText(value.id) || !isText(value.color)) return false;
+  if (value.type === 'stroke') {
+    return (
+      isNumber(value.width) &&
+      Array.isArray(value.points) &&
+      value.points.every((point) => isRecord(point) && hasNumbers(point, ['x', 'y']))
+    );
+  }
+  if (value.type === 'shape') return isText(value.kind) && hasNumbers(value, ['x1', 'y1', 'x2', 'y2', 'width']);
+  return (
+    value.type === 'text' &&
+    isText(value.text) &&
+    hasNumbers(value, ['x', 'y', 'size']) &&
+    (value.boxWidth === undefined || isNumber(value.boxWidth)) &&
+    (value.anchor === undefined || isRect(value.anchor)) &&
+    (value.mark === undefined || isRect(value.mark))
+  );
+}
+
+const isReading = (value: unknown) =>
+  isRecord(value) &&
+  isNumber(value.readAt) &&
+  Array.isArray(value.blocks) &&
+  value.blocks.every((block) => isRect(block) && isText(block.id) && isText(block.text)) &&
+  Array.isArray(value.dismissedBlockIds) &&
+  value.dismissedBlockIds.every(isText);
+
+const isDraftEdits = (value: unknown) =>
+  isRecord(value) &&
+  Object.values(value).every(
+    (edit) =>
+      isRecord(edit) &&
+      (edit.text === undefined || isText(edit.text)) &&
+      (edit.x === undefined || isNumber(edit.x)) &&
+      (edit.y === undefined || isNumber(edit.y)),
+  );
 
 function isContents(value: unknown): value is Contents {
   if (!isRecord(value)) return false;
@@ -71,6 +112,9 @@ function isContents(value: unknown): value is Contents {
         isNumber(row.width) &&
         isNumber(row.height) &&
         Array.isArray(row.annotations) &&
+        row.annotations.every(isAnnotation) &&
+        (row.reading === undefined || isReading(row.reading)) &&
+        (row.draftEdits === undefined || isDraftEdits(row.draftEdits)) &&
         isImage(row.image),
     ) &&
     (profile === undefined ||
