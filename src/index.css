@@ -363,6 +363,16 @@ label:focus-within {
 
 .create-form.rename-form { margin-top: 0; }
 
+.list-title { margin: 1.75rem 0 0; font-size: 1.05rem; }
+.list-title + .card-list { margin-top: 0.75rem; }
+
+.search-summary { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.9rem; }
+.search-summary:empty { margin: 0; }
+.search-summary span { display: block; }
+.search-results { margin: 0.75rem 0 0; }
+.search-results li { grid-template-columns: minmax(0, 1fr); }
+.search-results .card { overflow-wrap: anywhere; }
+
 .lecture-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 
 .study { padding-top: 1.5rem; }
