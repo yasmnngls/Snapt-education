@@ -51,6 +51,8 @@ export default function LecturePage() {
   }
 
   async function onMove(slide: SlideRecord, step: -1 | 1) {
+    // Cleared first, so moving two slides to the same position is announced twice.
+    setMovedId(null);
     try {
       await moveSlide(slide.id, step);
     } catch {
