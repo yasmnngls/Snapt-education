@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import BackupPanel from '../backup/BackupPanel';
 import TopBar from '../components/TopBar';
 import { db, deleteClass } from '../db';
+import SearchPanel from '../search/SearchPanel';
 import type { ClassRecord } from '../types';
 
 function formatWhen(timestamp: number) {
@@ -63,6 +64,8 @@ export default function ClassesPage() {
             {error}
           </p>
         )}
+        {classes.length > 0 && <SearchPanel classes={classes} />}
+        {classes.length > 0 && <h2 className="list-title">Your classes</h2>}
         {classes.length > 0 && (
           <ul className="card-list">
             {classes.map((course) => (
