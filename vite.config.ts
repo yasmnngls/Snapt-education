@@ -7,6 +7,8 @@ import { defineConfig, type Plugin } from 'vite';
 const READER_FILES = new Map(
   [
     'tesseract.js/dist/worker.min.js',
+    'tesseract.js/dist/worker.min.js.LICENSE.txt',
+    'tesseract.js-core/LICENSE',
     'tesseract.js-core/tesseract-core-lstm.wasm.js',
     'tesseract.js-core/tesseract-core-simd-lstm.wasm.js',
     'tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js',
