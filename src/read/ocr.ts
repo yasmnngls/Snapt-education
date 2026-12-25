@@ -2,7 +2,7 @@ import { createWorker, type Worker } from 'tesseract.js';
 import { blocksFromLines, type OcrLine } from './suggest';
 import type { DetectedBlock } from '../types';
 
-// Served by the textReader plugin in vite.config.ts.
+// Served by the readerFiles plugin in vite.config.ts.
 const READER_URL = `${import.meta.env.BASE_URL}ocr`;
 
 let workerPromise: Promise<Worker> | null = null;

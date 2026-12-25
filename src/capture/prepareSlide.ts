@@ -1,7 +1,10 @@
 import type { NormCrop, Rotation } from '../types';
 
 const WORK_MAX = 4096;
-const OUTPUT_MAX = 2400;
+/** Longest side of a saved slide image, in pixels. */
+export const OUTPUT_MAX = 2400;
+
+export type SlideImage = { blob: Blob; width: number; height: number };
 
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -98,7 +101,11 @@ export function clampCrop(crop: NormCrop): NormCrop {
   };
 }
 
-export async function prepareSlideImage(image: HTMLImageElement, rotation: Rotation, crop: NormCrop) {
+export async function prepareSlideImage(
+  image: HTMLImageElement,
+  rotation: Rotation,
+  crop: NormCrop,
+): Promise<SlideImage> {
   const fitted = scaleSource(image);
   const rotated = rotatedSize(fitted.width, fitted.height, rotation);
   const framed = clampCrop(crop);

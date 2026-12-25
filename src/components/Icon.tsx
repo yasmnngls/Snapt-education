@@ -34,6 +34,7 @@ const PATHS = {
     </>
   ),
   back: <path d="M14.5 6 8.5 12l6 6" />,
+  forward: <path d="m9.5 6 6 6-6 6" />,
   home: (
     <>
       <path d="M4 11 12 4.5 20 11" />

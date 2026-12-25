@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import Icon from '../components/Icon';
 import SlideThumb from '../components/SlideThumb';
 import TopBar from '../components/TopBar';
-import { db, deleteLecture } from '../db';
+import { db, deleteLecture, moveSlide } from '../db';
 import { downloadBlob, lectureToPdf, safeName } from '../export/exportSlide';
+import { useReadingQueue } from '../read/useReadingQueue';
 import type { ClassRecord, LectureRecord, SlideRecord } from '../types';
 
 export default function LecturePage() {
@@ -13,6 +15,10 @@ export default function LecturePage() {
   const [slides, setSlides] = useState<SlideRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [moved, setMoved] = useState('');
+  const queue = useReadingQueue(slides);
+  const stripRef = useRef<HTMLUListElement>(null);
+  const refocus = useRef<{ id: string; step: -1 | 1 } | null>(null);
 
   async function refresh(id: string) {
     const found = await db.lectures.get(id);
@@ -26,6 +32,36 @@ export default function LecturePage() {
   useEffect(() => {
     refresh(lectureId).catch(() => setError('Could not open saved slides on this device.'));
   }, [lectureId]);
+
+  // Moving a slide moves its buttons, which can drop keyboard focus.
+  useEffect(() => {
+    const target = refocus.current;
+    refocus.current = null;
+    if (!target) return;
+    const [earlier, later] = stripRef.current?.querySelectorAll<HTMLButtonElement>(`[data-move="${target.id}"]`) ?? [];
+    const [pressed, other] = target.step < 0 ? [earlier, later] : [later, earlier];
+    (pressed?.disabled ? other : pressed)?.focus();
+  }, [slides]);
+
+  async function onMove(slide: SlideRecord, step: -1 | 1) {
+    try {
+      await moveSlide(slide.id, step);
+    } catch {
+      setError('Could not move the slide on this device. Try again.');
+      return;
+    }
+    // Keeps the same slide objects, so their thumbnails do not reload.
+    setSlides((current) => {
+      const from = current.findIndex((row) => row.id === slide.id);
+      const to = from + step;
+      if (from < 0 || to < 0 || to >= current.length) return current;
+      const rows = [...current];
+      [rows[from], rows[to]] = [rows[to], rows[from]];
+      return rows;
+    });
+    refocus.current = { id: slide.id, step };
+    setMoved(`Slide moved ${step < 0 ? 'earlier' : 'later'}.`);
+  }
 
   async function onDeleteSlide(slide: SlideRecord) {
     if (!window.confirm('Remove this slide from the lecture?')) return;
@@ -88,28 +124,66 @@ export default function LecturePage() {
             {error}
           </p>
         )}
+        {queue.current !== null && (
+          <p className="queue-status" role="status">
+            Reading slide {queue.current} of {slides.length}. You can open any slide now.
+          </p>
+        )}
+        {queue.failed > 0 && (
+          <div className="alert" role="alert">
+            Snapt could not read {queue.failed} {queue.failed === 1 ? 'slide' : 'slides'}. Check your connection.{' '}
+            <button type="button" className="text-button" onClick={queue.retry}>
+              Try again
+            </button>
+          </div>
+        )}
+        <p className="sr-only" role="status">
+          {moved}
+        </p>
         {slides.length === 0 ? (
           <>
-            <p className="lead">Add a slide from a photo or screenshot.</p>
-            <p className="sub">Snapt reads it and suggests notes. You approve what goes on the slide.</p>
+            <p className="lead">Add slides from photos, screenshots or a PDF.</p>
+            <p className="sub">Snapt reads them and suggests notes. You approve what goes on each slide.</p>
           </>
         ) : (
-          <ul className="slide-strip">
+          <ul className="slide-strip" ref={stripRef}>
             {slides.map((slide, index) => (
               <li key={slide.id}>
                 <Link className="slide-card" to={`/lectures/${lecture.id}/slides/${slide.id}`}>
                   <SlideThumb slide={slide} />
                   <span>Slide {index + 1}</span>
                 </Link>
-                <button type="button" className="text-button" onClick={() => void onDeleteSlide(slide)}>
-                  Remove
-                </button>
+                <div className="slide-actions">
+                  <button type="button" className="text-button" onClick={() => void onDeleteSlide(slide)}>
+                    Remove
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    data-move={slide.id}
+                    aria-label={`Move slide ${index + 1} earlier`}
+                    disabled={index === 0}
+                    onClick={() => void onMove(slide, -1)}
+                  >
+                    <Icon name="back" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    data-move={slide.id}
+                    aria-label={`Move slide ${index + 1} later`}
+                    disabled={index === slides.length - 1}
+                    onClick={() => void onMove(slide, 1)}
+                  >
+                    <Icon name="forward" />
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
         )}
         <Link className="button-link" to={`/lectures/${lecture.id}/capture`}>
-          Add a slide
+          Add slides
         </Link>
       </main>
     </div>

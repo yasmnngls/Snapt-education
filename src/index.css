@@ -352,6 +352,28 @@ label:focus-within {
   box-shadow: var(--shadow-sm);
 }
 
+.slide-actions { display: flex; align-items: center; }
+.slide-actions .text-button { margin-right: auto; }
+
+.queue-status { margin: 0; color: var(--muted); }
+
+.import-status {
+  display: grid;
+  justify-items: start;
+  gap: 0.9rem;
+  margin-top: 1.5rem;
+  padding: 1.1rem 1.15rem;
+  border-radius: 14px;
+  background: var(--select);
+}
+
+.import-status p { margin: 0; }
+.import-status [role="status"] { display: grid; gap: 0.2rem; overflow-wrap: anywhere; }
+
+.import-result { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 1rem 0 0; }
+
+.alert ul { margin: 0.35rem 0 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
+
 .button-link { margin-top: 0.5rem; }
 
 .ghost-link {
@@ -1589,6 +1611,8 @@ label:focus-within {
   .zoom-pill button { min-width: 44px; height: 44px; }
   .swatch { position: relative; margin: 0 0.35rem; }
   .swatch::after { content: ""; position: absolute; inset: -0.6rem -0.35rem; }
+  .slide-actions .text-button,
+  .import-status button,
   .backup-actions > *,
   .panel-body .block { min-height: 44px; }
   .chip { min-height: 44px; padding: 0.55rem 0.85rem; }

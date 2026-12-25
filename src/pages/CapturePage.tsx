@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import { clampCrop, fileToImage, prepareSlideImage, renderRotatedPreview } from '../capture/prepareSlide';
-import { db, nextSlideOrder } from '../db';
-import type { LectureRecord, NormCrop, Rotation, SlideRecord } from '../types';
+import { importSlides, isPdf, type ImportResult } from '../capture/importSlides';
+import { addSlide, db } from '../db';
+import type { LectureRecord, NormCrop, Rotation } from '../types';
 
 const HANDLES = ['nw', 'ne', 'sw', 'se'] as const;
 
@@ -18,6 +19,9 @@ export default function CapturePage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [importing, setImporting] = useState<string | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const importJob = useRef<AbortController | null>(null);
   const previewRef = useRef<string | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
 
@@ -31,6 +35,7 @@ export default function CapturePage() {
   useEffect(() => {
     return () => {
       if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+      importJob.current?.abort();
     };
   }, []);
 
@@ -53,13 +58,16 @@ export default function CapturePage() {
     };
   }, [image, rotation]);
 
-  async function takeFile(file: File | undefined) {
-    if (!file) return;
+  async function takeFiles(files: File[]) {
+    if (files.length === 0 || importJob.current) return;
+    setError(null);
+    setResult(null);
+    const [file] = files;
+    if (files.length > 1 || isPdf(file)) return importAll(files);
     if (!file.type.startsWith('image/')) {
-      setError('Use a PNG or JPEG.');
+      setError('Use a PNG, JPEG or PDF.');
       return;
     }
-    setError(null);
     try {
       const next = await fileToImage(file);
       setImage(next);
@@ -67,6 +75,25 @@ export default function CapturePage() {
       setCrop({ x: 0.06, y: 0.06, w: 0.88, h: 0.88 });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not read that image. Use a PNG or JPEG.');
+    }
+  }
+
+  async function importAll(files: File[]) {
+    const job = new AbortController();
+    importJob.current = job;
+    setImporting('');
+    try {
+      const outcome = await importSlides(files, lectureId, { signal: job.signal, onProgress: setImporting });
+      if (outcome.added > 0 && !outcome.stopped && !outcome.error && outcome.failed.length === 0) {
+        navigate(`/lectures/${lectureId}`);
+        return;
+      }
+      setResult(outcome);
+    } catch {
+      setError('Could not add these files. Try again.');
+    } finally {
+      importJob.current = null;
+      setImporting(null);
     }
   }
 
@@ -98,19 +125,8 @@ export default function CapturePage() {
     setError(null);
     try {
       const prepared = await prepareSlideImage(image, rotation, crop);
-      const slide: SlideRecord = {
-        id: crypto.randomUUID(),
-        lectureId,
-        order: await nextSlideOrder(lectureId),
-        imageBlob: prepared.blob,
-        width: prepared.width,
-        height: prepared.height,
-        annotations: [],
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      };
-      await db.slides.add(slide);
-      navigate(`/lectures/${lectureId}/slides/${slide.id}`);
+      const slideId = await addSlide(lectureId, prepared);
+      navigate(`/lectures/${lectureId}/slides/${slideId}`);
     } catch (err) {
       setSaving(false);
       setError(err instanceof Error ? err.message : 'Could not save the slide image.');
@@ -140,26 +156,67 @@ export default function CapturePage() {
       />
       {!image ? (
         <main className="page">
-          <p className="lead">Choose a photo or screenshot.</p>
-          <p className="sub">Snapt reads it next and suggests notes for you to approve.</p>
-          <label
-            className="dropzone"
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => {
-              event.preventDefault();
-              void takeFile(event.dataTransfer.files[0]);
-            }}
-          >
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(event) => {
-                void takeFile(event.target.files?.[0]);
-                event.target.value = '';
+          <p className="lead">Choose photos, screenshots or a PDF.</p>
+          <p className="sub">
+            Each photo or PDF page becomes a slide. Snapt reads them and suggests notes for you to approve.
+          </p>
+          {importing !== null ? (
+            <div className="import-status">
+              <p role="status">
+                <strong>Adding slides</strong>
+                <span>{importing || 'Opening your files'}</span>
+              </p>
+              <button type="button" className="btn-secondary" onClick={() => importJob.current?.abort()}>
+                Stop
+              </button>
+              <p className="sub">Keep this page open until it finishes.</p>
+            </div>
+          ) : (
+            <label
+              className="dropzone"
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault();
+                void takeFiles([...event.dataTransfer.files]);
               }}
-            />
-            Drop an image here, or choose a file
-          </label>
+            >
+              <input
+                type="file"
+                multiple
+                accept="image/*,application/pdf,.pdf"
+                onChange={(event) => {
+                  void takeFiles([...(event.target.files ?? [])]);
+                  event.target.value = '';
+                }}
+              />
+              Drop images or a PDF here, or choose files
+            </label>
+          )}
+          {result && (result.added > 0 || result.stopped) && (
+            <p className="import-result" role="status">
+              <span>
+                {`${result.stopped ? 'Stopped. ' : ''}Added ${result.added} ${result.added === 1 ? 'slide' : 'slides'}.`}
+              </span>
+              <Link to={`/lectures/${lecture.id}`}>See the slides</Link>
+            </p>
+          )}
+          {result?.error && (
+            <p className="alert" role="alert">
+              {result.error}
+            </p>
+          )}
+          {result && result.failed.length > 0 && (
+            <div className="alert" role="alert">
+              <strong>Could not add:</strong>
+              <ul>
+                {result.failed.map(({ name, reason }, index) => (
+                  <li key={index}>
+                    {name}: {reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {error && (
             <p className="alert" role="alert">
               {error}
