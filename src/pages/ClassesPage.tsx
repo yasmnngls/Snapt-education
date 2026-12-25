@@ -12,11 +12,13 @@ function formatWhen(timestamp: number) {
 export default function ClassesPage() {
   const navigate = useNavigate();
   const [classes, setClasses] = useState<ClassRecord[]>([]);
+  const [hasHandwriting, setHasHandwriting] = useState(false);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   async function refresh() {
     setClasses(await db.classes.orderBy('createdAt').reverse().toArray());
+    setHasHandwriting((await db.profile.count()) > 0);
   }
 
   useEffect(() => {
@@ -92,7 +94,7 @@ export default function ClassesPage() {
             <button type="submit">Create class</button>
           </div>
         </form>
-        <BackupPanel canBackUp={classes.length > 0} onRestored={refresh} />
+        <BackupPanel canBackUp={classes.length > 0 || hasHandwriting} onRestored={refresh} />
       </main>
     </div>
   );

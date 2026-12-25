@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { db } from '../db';
 import type { SlideRecord } from '../types';
 import { createBackup, restoreBackup } from './backup';
@@ -34,10 +34,12 @@ beforeEach(async () => {
   });
 });
 
+afterEach(() => vi.restoreAllMocks());
+
 it('restores everything after the browser data is cleared', async () => {
   const backup = await createBackup();
   await clear();
-  expect(await restoreBackup(backup)).toEqual({ added: 2, kept: 0 });
+  expect(await restoreBackup(backup)).toEqual({ added: 2, kept: 0, handwriting: true });
 
   expect(await db.classes.count()).toBe(1);
   expect((await db.lectures.get('l1'))?.classId).toBe('c1');
@@ -53,7 +55,7 @@ it('adds what is missing and leaves newer work alone', async () => {
   const backup = await createBackup();
   await db.slides.delete('s1');
   await db.slides.update('s2', { annotations: [] });
-  expect(await restoreBackup(backup)).toEqual({ added: 1, kept: 1 });
+  expect(await restoreBackup(backup)).toEqual({ added: 1, kept: 1, handwriting: false });
   expect(await (await db.slides.get('s1'))?.imageBlob.text()).toBe('first image');
   expect((await db.slides.get('s2'))?.annotations).toEqual([]);
 });
@@ -71,7 +73,7 @@ it('restores a handwriting sample whose file type is unknown', async () => {
   await db.profile.update('local', { sampleBlob: new Blob(['ink']) });
   const backup = await createBackup();
   await clear();
-  expect(await restoreBackup(backup)).toEqual({ added: 2, kept: 0 });
+  expect(await restoreBackup(backup)).toEqual({ added: 2, kept: 0, handwriting: true });
   expect(await (await db.profile.get('local'))?.sampleBlob?.text()).toBe('ink');
 });
 
@@ -82,7 +84,7 @@ it('restores a kept slide, an older slide and a read slide from one file', async
   await db.slides.bulkAdd([older, { ...slide('s4', '4'), reading }]);
   const backup = await createBackup();
   await db.slides.bulkDelete(['s3', 's4']);
-  expect(await restoreBackup(backup)).toEqual({ added: 2, kept: 2 });
+  expect(await restoreBackup(backup)).toEqual({ added: 2, kept: 2, handwriting: false });
   expect(await (await db.slides.get('s3'))?.imageBlob.text()).toBe('third image');
   expect((await db.slides.get('s4'))?.reading).toEqual(reading);
 });
@@ -98,4 +100,50 @@ it.each([
   await clear();
   await expect(restoreBackup(backup)).rejects.toThrow('damaged');
   expect(await db.slides.count()).toBe(0);
+});
+
+it('backs up a handwriting style without any classes', async () => {
+  await Promise.all([db.classes.clear(), db.lectures.clear(), db.slides.clear()]);
+  const backup = await createBackup();
+  await clear();
+  expect(await restoreBackup(backup)).toEqual({ added: 0, kept: 0, handwriting: true });
+  expect((await db.profile.get('local'))?.styleId).toBe('quick');
+});
+
+it('does not blame storage when the file cannot be read', async () => {
+  const backup = await createBackup();
+  await clear();
+  vi.spyOn(db.slides, 'add').mockRejectedValue(new DOMException('gone', 'NotReadableError'));
+  await expect(restoreBackup(backup)).rejects.toThrow('Choose the same file again');
+});
+
+it('leaves out slides whose lecture is deleted during the restore', async () => {
+  const backup = await createBackup();
+  await clear();
+  const add = db.slides.add.bind(db.slides);
+  vi.spyOn(db.slides, 'add').mockImplementationOnce(((row: SlideRecord) =>
+    add(row).then(async (id) => {
+      await db.lectures.delete('l1');
+      return id;
+    })) as typeof db.slides.add);
+  expect(await restoreBackup(backup)).toMatchObject({ added: 1 });
+  expect(await db.slides.count()).toBe(1);
+});
+
+it('can finish a restore that stopped partway', async () => {
+  const backup = await createBackup();
+  await clear();
+  const add = db.slides.add.bind(db.slides);
+  let calls = 0;
+  vi.spyOn(db.slides, 'add').mockImplementation(((slide: SlideRecord) => {
+    calls += 1;
+    if (calls === 2) throw new DOMException('full', 'QuotaExceededError');
+    return add(slide);
+  }) as typeof db.slides.add);
+  await expect(restoreBackup(backup)).rejects.toThrow('restore the same file again');
+  expect(await db.slides.count()).toBe(1);
+
+  vi.restoreAllMocks();
+  expect(await restoreBackup(backup)).toMatchObject({ added: 1, kept: 1 });
+  expect(await (await db.slides.get('s2'))?.imageBlob.text()).toBe('second');
 });

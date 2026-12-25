@@ -19,7 +19,7 @@ type Contents = {
   profile?: StoredProfile;
 };
 
-export type RestoreResult = { added: number; kept: number };
+export type RestoreResult = { added: number; kept: number; handwriting: boolean };
 
 export async function createBackup(): Promise<Blob> {
   const [classes, lectures, slides, profile] = await db.transaction(
@@ -145,7 +145,11 @@ async function readContents(file: Blob) {
   throw new Error('This backup is damaged or incomplete. Nothing was changed. Try another copy of the file.');
 }
 
-/** Adds whatever is missing on this device. Anything already here is left as it is. */
+/**
+ * Adds whatever is missing on this device. Anything already here is left as it is.
+ * Slides are read and saved one at a time, so a large backup does not have to fit in memory.
+ * If saving stops partway, restoring the same file again adds the rest.
+ */
 export async function restoreBackup(file: Blob): Promise<RestoreResult> {
   const { contents, start } = await readContents(file);
   let offset = start;
@@ -155,27 +159,43 @@ export async function restoreBackup(file: Blob): Promise<RestoreResult> {
     offset += size;
     return new Blob([bytes], { type });
   };
-  const here = new Set(await db.slides.toCollection().primaryKeys());
-  const slides: SlideRecord[] = [];
-  for (const { image, ...slide } of contents.slides) {
-    if (here.has(slide.id)) offset += image.size;
-    else slides.push({ ...slide, imageBlob: await load(image) });
+  const result: RestoreResult = { added: 0, kept: 0, handwriting: false };
+  try {
+    await db.transaction('rw', [db.classes, db.lectures], async () => {
+      const classIds = new Set(await db.classes.toCollection().primaryKeys());
+      await db.classes.bulkAdd(contents.classes.filter((row) => !classIds.has(row.id)));
+      const lectureIds = new Set(await db.lectures.toCollection().primaryKeys());
+      await db.lectures.bulkAdd(contents.lectures.filter((row) => !lectureIds.has(row.id)));
+    });
+    const here = new Set(await db.slides.toCollection().primaryKeys());
+    for (const { image, ...slide } of contents.slides) {
+      if (here.has(slide.id)) {
+        offset += image.size;
+        result.kept += 1;
+        continue;
+      }
+      const imageBlob = await load(image);
+      const added = await db.transaction('rw', [db.lectures, db.slides], async () => {
+        // The student may have deleted the lecture meanwhile. Its slides would be unreachable.
+        if (!(await db.lectures.get(slide.lectureId))) return false;
+        await db.slides.add({ ...slide, imageBlob });
+        return true;
+      });
+      here.add(slide.id);
+      if (added) result.added += 1;
+    }
+    if (contents.profile && !(await db.profile.get('local'))) {
+      const { sample, ...rest } = contents.profile;
+      await db.profile.add({ ...rest, id: 'local', ...(sample ? { sampleBlob: await load(sample) } : {}) });
+      result.handwriting = true;
+    }
+  } catch (error) {
+    const full = error instanceof Error && /QuotaExceeded/.test(`${error.name} ${error.message}`);
+    throw new Error(
+      full
+        ? 'The restore stopped early. Free up some space, then restore the same file again to add the rest.'
+        : 'The restore stopped early. Choose the same file again to add the rest.',
+    );
   }
-  let profile: HandProfile | undefined;
-  if (contents.profile) {
-    const { sample, ...rest } = contents.profile;
-    profile = { ...rest, id: 'local', ...(sample ? { sampleBlob: await load(sample) } : {}) };
-  }
-
-  return db.transaction('rw', [db.classes, db.lectures, db.slides, db.profile], async () => {
-    const classIds = new Set(await db.classes.toCollection().primaryKeys());
-    await db.classes.bulkAdd(contents.classes.filter((row) => !classIds.has(row.id)));
-    const lectureIds = new Set(await db.lectures.toCollection().primaryKeys());
-    await db.lectures.bulkAdd(contents.lectures.filter((row) => !lectureIds.has(row.id)));
-    const slideIds = new Set(await db.slides.toCollection().primaryKeys());
-    const missing = slides.filter((row) => !slideIds.has(row.id));
-    await db.slides.bulkAdd(missing);
-    if (profile && !(await db.profile.get('local'))) await db.profile.add(profile);
-    return { added: missing.length, kept: contents.slides.length - missing.length };
-  });
+  return result;
 }
