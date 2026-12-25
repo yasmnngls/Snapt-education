@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import Icon from '../components/Icon';
 import type { ClassRecord } from '../types';
 import { loadSearchEntries, search } from './search';
 
@@ -57,14 +58,15 @@ export default function SearchPanel({ classes }: { classes: ClassRecord[] }) {
 
   return (
     <search className="create-form">
-      <label htmlFor="search">Search your slides and notes</label>
-      <div className="create-row">
+      <label className="sr-only" htmlFor="search">Search your slides and notes</label>
+      <div className="create-row search-field">
+        <Icon name="search" />
         <input
           id="search"
           type="search"
           value={query}
           autoComplete="off"
-          placeholder="Mitosis"
+          placeholder="Search your slides and notes"
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>

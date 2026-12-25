@@ -115,9 +115,9 @@ export default function StudyPage() {
       <main className="page page-wide study">
         {!slide ? (
           <>
-            <p className="lead">Nothing to study yet.</p>
+            <h1 className="lead">Nothing to study yet.</h1>
             <p className="sub">Add notes to a slide first. Snapt covers them here, so you can test yourself.</p>
-            <Link className="button-link" to={`/lectures/${lecture.id}`}>
+            <Link className="btn-primary after-text" to={`/lectures/${lecture.id}`}>
               Back to the lecture
             </Link>
           </>

@@ -78,12 +78,16 @@ export default function ChatPanel({
         <button type="button" className="chip" onClick={() => onSend('Summarize this slide')} disabled={busy}>
           Summarize this slide
         </button>
-        <button type="button" className="chip" onClick={() => onSend('Make it shorter')} disabled={busy || !draft}>
-          Make it shorter
-        </button>
-        <button type="button" className="chip" onClick={() => onSend('Make it clearer')} disabled={busy || !draft}>
-          Make it clearer
-        </button>
+        {draft && (
+          <>
+            <button type="button" className="chip" onClick={() => onSend('Make it shorter')} disabled={busy}>
+              Make it shorter
+            </button>
+            <button type="button" className="chip" onClick={() => onSend('Make it clearer')} disabled={busy}>
+              Make it clearer
+            </button>
+          </>
+        )}
       </div>
       <form
         className="chat-form"

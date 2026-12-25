@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Link } from 'react-router-dom';
+import Icon from '../components/Icon';
 import TopBar from '../components/TopBar';
 import { inkColorFromSample } from '../hand/ink';
 import { loadHandProfile, saveHandProfile } from '../hand/profile';
@@ -101,12 +101,11 @@ export default function HandPage() {
 
   return (
     <div className="shell">
-      <TopBar crumbs={[{ label: 'Handwriting' }]} actions={<Link to="/">Classes</Link>} />
+      <TopBar crumbs={[{ label: 'Classes', to: '/' }, { label: 'Handwriting' }]} />
       <main className="page">
         <h1 className="lead">Your handwriting</h1>
         <p className="sub">
-          Pick a style for notes Snapt suggests and notes you add. Upload a sample to use your ink color. You can
-          replace it later. Notes you already placed keep the style they were written in.
+          Pick a style for new notes. Notes already on a slide keep the style they were written in.
         </p>
         {error && (
           <p className="alert" role="alert">
@@ -115,7 +114,7 @@ export default function HandPage() {
         )}
         {profile && (
           <>
-            <div className="style-grid" role="radiogroup" aria-label="Handwriting style">
+            <div className="style-grid" role="group" aria-label="Handwriting style">
               {HAND_STYLES.map((item) => (
                 <button
                   key={item.id}
@@ -124,7 +123,10 @@ export default function HandPage() {
                   aria-pressed={profile.styleId === item.id}
                   onClick={() => void chooseStyle(item.id)}
                 >
-                  <span className="card-title">{item.name}</span>
+                  <span className="card-title">
+                    {item.name}
+                    {profile.styleId === item.id && <Icon name="check" />}
+                  </span>
                   <span className="card-meta">{item.description}</span>
                   <span className="style-sample" style={{ fontFamily: fontFamilyFor(item.id), color: item.ink }}>
                     {PREVIEW}
@@ -144,12 +146,13 @@ export default function HandPage() {
               </div>
               {sampleUrl && <img className="sample-preview" src={sampleUrl} alt="Your handwriting sample" />}
               <div className="create-row">
-                <label className="button-link file-button">
+                <label className="btn-primary file-button">
+                  <Icon name="upload" />
                   {profile.sampleBlob ? 'Replace sample' : 'Upload a sample'}
                   <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => void onSample(event)} />
                 </label>
                 {profile.sampleBlob && (
-                  <button type="button" className="quiet-button" onClick={() => void clearSample()}>
+                  <button type="button" className="btn-secondary" onClick={() => void clearSample()}>
                     Remove sample
                   </button>
                 )}

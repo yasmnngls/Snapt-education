@@ -26,6 +26,31 @@ const PATHS = {
       <path d="M5 15v4h14v-4" />
     </>
   ),
+  download: (
+    <>
+      <path d="M12 5v11" />
+      <path d="m7.5 11.5 4.5 4.5 4.5-4.5" />
+      <path d="M5 15v4h14v-4" />
+    </>
+  ),
+  cards: (
+    <>
+      <rect x="4" y="9" width="16" height="10.5" rx="2" />
+      <path d="M6.5 5.5h11" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6" />
+      <path d="m15.5 15.5 4 4" />
+    </>
+  ),
+  rotate: (
+    <>
+      <path d="M19 12a7 7 0 1 1-2.2-5.1" />
+      <path d="M19 4v4h-4" />
+    </>
+  ),
   plus: <path d="M12 5v14M5 12h14" />,
   cloud: (
     <>

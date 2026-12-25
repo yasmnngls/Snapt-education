@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import Icon from '../components/Icon';
 import TopBar from '../components/TopBar';
 import { clampCrop, fileToImage, prepareSlideImage, renderRotatedPreview } from '../capture/prepareSlide';
 import { importSlides, isPdf, type ImportResult } from '../capture/importSlides';
@@ -18,6 +19,7 @@ export default function CapturePage() {
   const [crop, setCrop] = useState<NormCrop>({ x: 0.06, y: 0.06, w: 0.88, h: 0.88 });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [dropping, setDropping] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [importing, setImporting] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -163,7 +165,7 @@ export default function CapturePage() {
       />
       {!image ? (
         <main className="page">
-          <p className="lead">Choose photos, screenshots or a PDF.</p>
+          <h1 className="lead">Add slides</h1>
           <p className="sub">
             Each photo or PDF page becomes a slide. Snapt reads them and suggests notes for you to approve.
           </p>
@@ -181,7 +183,7 @@ export default function CapturePage() {
             )}
           </p>
           {result && result.added > 0 && (
-            <Link ref={slidesLink} to={`/lectures/${lecture.id}`}>
+            <Link className="btn-primary" ref={slidesLink} to={`/lectures/${lecture.id}`}>
               See the slides
             </Link>
           )}
@@ -194,10 +196,17 @@ export default function CapturePage() {
             </div>
           ) : (
             <label
-              className="dropzone"
-              onDragOver={(event) => event.preventDefault()}
+              className={dropping ? 'dropzone is-over' : 'dropzone'}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDropping(true);
+              }}
+              onDragLeave={(event) => {
+                if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setDropping(false);
+              }}
               onDrop={(event) => {
                 event.preventDefault();
+                setDropping(false);
                 void takeFiles([...event.dataTransfer.files]);
               }}
             >
@@ -211,7 +220,11 @@ export default function CapturePage() {
                   event.target.value = '';
                 }}
               />
-              Drop images or a PDF here, or choose files
+              <span className="dropzone-icon">
+                <Icon name="upload" size={22} />
+              </span>
+              <strong>Choose photos, screenshots or a PDF</strong>
+              <span className="drop-hint">or drop them here</span>
             </label>
           )}
           {result?.error && (
@@ -276,21 +289,22 @@ export default function CapturePage() {
             )}
             <button
               type="button"
-              className="text-button light"
+              className="btn-ghost"
               onClick={() => setRotation((current) => ((current + 90) % 360) as Rotation)}
               disabled={saving || dragging}
             >
+              <Icon name="rotate" />
               Rotate
             </button>
             <button
               type="button"
-              className="text-button light"
+              className="btn-ghost"
               onClick={() => setCrop({ x: 0, y: 0, w: 1, h: 1 })}
               disabled={saving}
             >
               Use the whole slide
             </button>
-            <button type="button" onClick={() => void onConfirm()} disabled={saving || !previewUrl}>
+            <button type="button" className="btn-primary" onClick={() => void onConfirm()} disabled={saving || !previewUrl}>
               {saving ? 'Saving slide…' : 'Read this slide'}
             </button>
           </footer>

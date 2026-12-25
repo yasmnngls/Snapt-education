@@ -78,7 +78,7 @@ export default function RenameTitle({
             setError(null);
           }}
         />
-        <button type="submit">Save</button>
+        <button type="submit" className="btn-primary">Save</button>
         <button type="button" className="btn-ghost" onClick={close}>
           Cancel
         </button>

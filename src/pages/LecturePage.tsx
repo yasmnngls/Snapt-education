@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon';
 import RenameTitle from '../components/RenameTitle';
 import SlideThumb from '../components/SlideThumb';
 import TopBar from '../components/TopBar';
 import { db, deleteLecture, moveSlide } from '../db';
+import { slideTitle } from '../editor/EditorSidebar';
 import { writtenNotes } from '../editor/geometry';
 import { downloadBlob, lectureToPdf, safeName } from '../export/exportSlide';
 import { useReadingQueue } from '../read/useReadingQueue';
 import type { ClassRecord, LectureRecord, SlideRecord } from '../types';
 
+function noteCount(slide: SlideRecord) {
+  const count = writtenNotes(slide.annotations).length;
+  return count === 0 ? '' : `${count} ${count === 1 ? 'note' : 'notes'}`;
+}
+
 export default function LecturePage() {
   const { lectureId = '' } = useParams();
+  const navigate = useNavigate();
   const [lecture, setLecture] = useState<LectureRecord | null | undefined>(undefined);
   const [course, setCourse] = useState<ClassRecord | null>(null);
   const [slides, setSlides] = useState<SlideRecord[]>([]);
@@ -90,7 +97,7 @@ export default function LecturePage() {
     if (!lecture) return;
     if (!window.confirm(`Delete ${lecture.title}? Its slides will be removed from this device.`)) return;
     await deleteLecture(lecture.id);
-    window.location.assign(course ? `/classes/${course.id}` : '/');
+    navigate(course ? `/classes/${course.id}` : '/');
   }
 
   async function onPdf() {
@@ -124,19 +131,27 @@ export default function LecturePage() {
           ...(course ? [{ label: course.name, to: `/classes/${course.id}` }] : []),
           { label: lecture.title },
         ]}
-        actions={
-          <>
-            <button type="button" className="text-button" onClick={() => void onDeleteLecture()}>
-              Delete lecture
-            </button>
-            <button type="button" className="ghost-link" onClick={() => void onPdf()} disabled={slides.length === 0 || exporting}>
-              {exporting ? 'Exporting…' : 'Download PDF'}
-            </button>
-          </>
-        }
       />
       <main className="page page-wide">
         <RenameTitle kind="lecture" name={lecture.title} onRename={onRename} />
+        {slides.length > 0 && (
+          <div className="lecture-actions">
+            <Link className="btn-primary" to={`/lectures/${lecture.id}/capture`}>
+              <Icon name="plus" />
+              Add slides
+            </Link>
+            {slides.some((slide) => writtenNotes(slide.annotations).length > 0) && (
+              <Link className="btn-secondary" to={`/lectures/${lecture.id}/study`}>
+                <Icon name="cards" />
+                Study
+              </Link>
+            )}
+            <button type="button" className="btn-secondary" onClick={() => void onPdf()} disabled={exporting}>
+              <Icon name="download" />
+              {exporting ? 'Exporting…' : 'Download PDF'}
+            </button>
+          </div>
+        )}
         {error && (
           <p className="alert" role="alert">
             {error}
@@ -157,22 +172,27 @@ export default function LecturePage() {
           {movedId && `Slide moved to position ${slides.findIndex((row) => row.id === movedId) + 1} of ${slides.length}.`}
         </p>
         {slides.length === 0 ? (
-          <p className="sub">
-            Add slides from photos, screenshots or a PDF. Snapt reads them and suggests notes. You approve what goes on
-            each slide.
-          </p>
+          <div className="empty-panel">
+            <p>Add slides from photos, screenshots or a PDF. Snapt reads them and suggests notes for you to approve.</p>
+            <Link className="btn-primary" to={`/lectures/${lecture.id}/capture`}>
+              <Icon name="plus" />
+              Add slides
+            </Link>
+          </div>
         ) : (
           <ul className="slide-strip" ref={stripRef}>
             {slides.map((slide, index) => (
               <li key={slide.id}>
                 <Link className="slide-card" to={`/lectures/${lecture.id}/slides/${slide.id}`}>
                   <SlideThumb slide={slide} />
-                  <span>Slide {index + 1}</span>
+                  <span className="slide-name">
+                    <span className="sr-only">Slide </span>
+                    <span className="slide-num">{index + 1}</span>
+                    {slide.reading?.blocks.length ? <span className="slide-title">{slideTitle(slide, index)}</span> : null}
+                  </span>
                 </Link>
                 <div className="slide-actions">
-                  <button type="button" className="text-button" onClick={() => void onDeleteSlide(slide)}>
-                    Remove
-                  </button>
+                  <span className="slide-notes">{noteCount(slide)}</span>
                   <button
                     type="button"
                     className="icon-btn"
@@ -193,21 +213,22 @@ export default function LecturePage() {
                   >
                     <Icon name="forward" />
                   </button>
+                  <button
+                    type="button"
+                    className="icon-btn is-danger"
+                    aria-label={`Remove slide ${index + 1}`}
+                    onClick={() => void onDeleteSlide(slide)}
+                  >
+                    <Icon name="trash" />
+                  </button>
                 </div>
               </li>
             ))}
           </ul>
         )}
-        <div className="lecture-actions">
-          <Link className="button-link" to={`/lectures/${lecture.id}/capture`}>
-            Add slides
-          </Link>
-          {slides.some((slide) => writtenNotes(slide.annotations).length > 0) && (
-            <Link className="button-link ghost-link" to={`/lectures/${lecture.id}/study`}>
-              Study
-            </Link>
-          )}
-        </div>
+        <button type="button" className="text-button delete-lecture" onClick={() => void onDeleteLecture()}>
+          Delete lecture
+        </button>
       </main>
     </div>
   );
