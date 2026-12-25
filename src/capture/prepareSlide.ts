@@ -37,6 +37,12 @@ export function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png', qual
   });
 }
 
+/** Frees a canvas's pixels now. Phones run out of canvas memory if this waits for garbage collection. */
+export function releaseCanvas(canvas: HTMLCanvasElement) {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 function rotatedSize(width: number, height: number, rotation: Rotation) {
   if (rotation % 180 === 0) return { width, height };
   return { width: height, height: width };
@@ -122,6 +128,7 @@ export async function prepareSlideImage(
   rotatedCtx.imageSmoothingEnabled = true;
   rotatedCtx.imageSmoothingQuality = 'high';
   paintRotated(rotatedCtx, fitted.canvas, rotation, rotated.width, rotated.height);
+  releaseCanvas(fitted.canvas);
 
   const longest = Math.max(cropW, cropH);
   const outputScale = longest > OUTPUT_MAX ? OUTPUT_MAX / longest : 1;
@@ -135,6 +142,10 @@ export async function prepareSlideImage(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(rotatedCanvas, cropX, cropY, cropW, cropH, 0, 0, width, height);
-  const blob = await canvasToBlob(canvas);
-  return { blob, width, height };
+  releaseCanvas(rotatedCanvas);
+  try {
+    return { blob: await canvasToBlob(canvas), width, height };
+  } finally {
+    releaseCanvas(canvas);
+  }
 }

@@ -15,8 +15,9 @@ export default function LecturePage() {
   const [slides, setSlides] = useState<SlideRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
-  const [moved, setMoved] = useState('');
+  const [movedId, setMovedId] = useState<string | null>(null);
   const queue = useReadingQueue(slides);
+  const queueStatus = useRef<HTMLParagraphElement>(null);
   const stripRef = useRef<HTMLUListElement>(null);
   const refocus = useRef<{ id: string; step: -1 | 1 } | null>(null);
 
@@ -43,6 +44,12 @@ export default function LecturePage() {
     (pressed?.disabled ? other : pressed)?.focus();
   }, [slides]);
 
+  function onRetry() {
+    queue.retry();
+    // The button disappears, so move keyboard focus to the progress.
+    queueStatus.current?.focus();
+  }
+
   async function onMove(slide: SlideRecord, step: -1 | 1) {
     try {
       await moveSlide(slide.id, step);
@@ -60,12 +67,13 @@ export default function LecturePage() {
       return rows;
     });
     refocus.current = { id: slide.id, step };
-    setMoved(`Slide moved ${step < 0 ? 'earlier' : 'later'}.`);
+    setMovedId(slide.id);
   }
 
   async function onDeleteSlide(slide: SlideRecord) {
     if (!window.confirm('Remove this slide from the lecture?')) return;
     await db.slides.delete(slide.id);
+    setMovedId(null);
     await refresh(lectureId);
   }
 
@@ -124,21 +132,19 @@ export default function LecturePage() {
             {error}
           </p>
         )}
-        {queue.current !== null && (
-          <p className="queue-status" role="status">
-            Reading slide {queue.current} of {slides.length}. You can open any slide now.
-          </p>
-        )}
+        <p className="queue-status" role="status" tabIndex={-1} ref={queueStatus}>
+          {queue.current !== null && `Reading slide ${queue.current} of ${slides.length}. You can open any slide now.`}
+        </p>
         {queue.failed > 0 && (
           <div className="alert" role="alert">
             Snapt could not read {queue.failed} {queue.failed === 1 ? 'slide' : 'slides'}. Check your connection.{' '}
-            <button type="button" className="text-button" onClick={queue.retry}>
+            <button type="button" className="text-button" onClick={onRetry}>
               Try again
             </button>
           </div>
         )}
         <p className="sr-only" role="status">
-          {moved}
+          {movedId && `Slide moved to position ${slides.findIndex((row) => row.id === movedId) + 1} of ${slides.length}.`}
         </p>
         {slides.length === 0 ? (
           <>

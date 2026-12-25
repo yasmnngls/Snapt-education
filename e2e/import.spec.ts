@@ -119,6 +119,7 @@ test('stopping an import keeps the slides already added', async ({ page }) => {
   await expect(page.getByText(/^Stopped\. Added \d+ slides?\.$/)).toBeVisible();
   const kept = (await slides(page)).length;
   expect(kept).toBeLessThan(40);
+  await expect(page.getByRole('link', { name: 'See the slides' })).toBeFocused();
   await expect(page.getByText(`Added ${kept} slide`)).toBeVisible();
   await page.waitForTimeout(1500);
   expect(await slides(page)).toHaveLength(kept);
@@ -150,10 +151,31 @@ test('slides can be reordered with the keyboard, and the order is kept', async (
   await page.getByRole('button', { name: 'Move slide 1 later' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Move slide 2 later' })).toBeFocused();
+  await expect(page.getByText('Slide moved to position 2 of 3.')).toBeAttached();
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await slides(page)).map((slide) => slide.width)).toEqual([802, 803, 801]);
   await expect(page.getByRole('button', { name: 'Move slide 3 earlier' })).toBeFocused();
   await page.reload();
   await expect(page.locator('.slide-card')).toHaveCount(3);
   expect((await slides(page)).map((slide) => slide.width)).toEqual([802, 803, 801]);
+});
+
+test('a failed reading is retried only when asked', async ({ page }) => {
+  let calls = 0;
+  await page.exposeFunction('countReading', () => (calls += 1));
+  await page.route('**/src/read/ocr.ts*', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `export async function recognizeSlide() { await window.countReading(); throw new Error('offline'); }`,
+    }),
+  );
+  await openCapture(page);
+  await page.locator('input[type=file]').setInputFiles([await png(page, '1.png', 801), await png(page, '2.png', 802)]);
+  await expect(page.getByRole('alert')).toContainText('could not read 2 slides');
+  await page.getByRole('button', { name: 'Move slide 1 later' }).click();
+  await expect(page.getByText('Slide moved to position 2 of 2.')).toBeAttached();
+  await expect(page.getByRole('alert')).toBeVisible();
+  expect(calls).toBe(2);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(() => calls).toBe(4);
 });

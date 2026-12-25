@@ -22,6 +22,8 @@ export default function CapturePage() {
   const [importing, setImporting] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const importJob = useRef<AbortController | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const slidesLink = useRef<HTMLAnchorElement>(null);
   const previewRef = useRef<string | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
 
@@ -38,6 +40,11 @@ export default function CapturePage() {
       importJob.current?.abort();
     };
   }, []);
+
+  // The Stop button is gone once an import ends, so keyboard focus needs somewhere to go.
+  useEffect(() => {
+    if (result) (slidesLink.current ?? fileInput.current)?.focus();
+  }, [result]);
 
   useEffect(() => {
     if (!image) return;
@@ -152,7 +159,7 @@ export default function CapturePage() {
     <div className={image ? 'capture capture-dark' : 'shell'}>
       <TopBar
         dark={Boolean(image)}
-        crumbs={[{ label: lecture.title, to: `/lectures/${lecture.id}` }, { label: 'New slide' }]}
+        crumbs={[{ label: lecture.title, to: `/lectures/${lecture.id}` }, { label: 'Add slides' }]}
       />
       {!image ? (
         <main className="page">
@@ -160,13 +167,27 @@ export default function CapturePage() {
           <p className="sub">
             Each photo or PDF page becomes a slide. Snapt reads them and suggests notes for you to approve.
           </p>
-          {importing !== null ? (
-            <div className="import-status">
-              <p role="status">
+          <p className="import-status" role="status">
+            {importing !== null && (
+              <>
                 <strong>Adding slides</strong>
                 <span>{importing || 'Opening your files'}</span>
-              </p>
-              <button type="button" className="btn-secondary" onClick={() => importJob.current?.abort()}>
+              </>
+            )}
+            {result && (result.added > 0 || result.stopped) && (
+              <strong>
+                {`${result.stopped ? 'Stopped. ' : ''}Added ${result.added} ${result.added === 1 ? 'slide' : 'slides'}.`}
+              </strong>
+            )}
+          </p>
+          {result && result.added > 0 && (
+            <Link ref={slidesLink} to={`/lectures/${lecture.id}`}>
+              See the slides
+            </Link>
+          )}
+          {importing !== null ? (
+            <div className="import-controls">
+              <button type="button" className="btn-secondary" autoFocus onClick={() => importJob.current?.abort()}>
                 Stop
               </button>
               <p className="sub">Keep this page open until it finishes.</p>
@@ -181,6 +202,7 @@ export default function CapturePage() {
               }}
             >
               <input
+                ref={fileInput}
                 type="file"
                 multiple
                 accept="image/*,application/pdf,.pdf"
@@ -191,14 +213,6 @@ export default function CapturePage() {
               />
               Drop images or a PDF here, or choose files
             </label>
-          )}
-          {result && (result.added > 0 || result.stopped) && (
-            <p className="import-result" role="status">
-              <span>
-                {`${result.stopped ? 'Stopped. ' : ''}Added ${result.added} ${result.added === 1 ? 'slide' : 'slides'}.`}
-              </span>
-              <Link to={`/lectures/${lecture.id}`}>See the slides</Link>
-            </p>
           )}
           {result?.error && (
             <p className="alert" role="alert">

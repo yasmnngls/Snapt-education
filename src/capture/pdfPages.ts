@@ -1,6 +1,6 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
-import { canvasToBlob, OUTPUT_MAX, type SlideImage } from './prepareSlide';
+import { canvasToBlob, OUTPUT_MAX, releaseCanvas, type SlideImage } from './prepareSlide';
 
 // Only loaded when a student imports a PDF. The legacy build supports older phones and tablets.
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -34,13 +34,12 @@ export async function openPdf(file: File): Promise<PdfPages> {
           const viewport = page.getViewport({ scale: OUTPUT_MAX / Math.max(natural.width, natural.height) });
           canvas.width = Math.max(1, Math.round(viewport.width));
           canvas.height = Math.max(1, Math.round(viewport.height));
-          await page.render({ canvas, viewport }).promise;
+          // The default intent pauses while the tab is in the background.
+          await page.render({ canvas, viewport, intent: 'print' }).promise;
           return { blob: await canvasToBlob(canvas), width: canvas.width, height: canvas.height };
         } finally {
           page.cleanup();
-          // Frees the pixels now. Phones run out of canvas memory otherwise.
-          canvas.width = 0;
-          canvas.height = 0;
+          releaseCanvas(canvas);
         }
       },
       close: () => task.destroy(),
