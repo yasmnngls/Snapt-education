@@ -35,7 +35,7 @@ export default function ReviewPanel({
   onPlace,
   onPlaceAll,
   onDismiss,
-  dismissedCount,
+  canRestoreDismissed,
   onRestoreDismissed,
   onUnplace,
   onRemove,
@@ -61,7 +61,7 @@ export default function ReviewPanel({
   onPlace: (draft: NoteDraft) => void;
   onPlaceAll: () => void;
   onDismiss: (draft: NoteDraft) => void;
-  dismissedCount: number;
+  canRestoreDismissed: boolean;
   onRestoreDismissed: () => void;
   onUnplace: (note: TextAnnotation) => void;
   onRemove: (note: TextAnnotation) => void;
@@ -207,9 +207,9 @@ export default function ReviewPanel({
                 Add all {drafts.length} to the slide
               </button>
             )}
-            {dismissedCount > 0 && (
+            {canRestoreDismissed && (
               <button type="button" className="btn-ghost block" onClick={onRestoreDismissed}>
-                Bring back {dismissedCount} dismissed {dismissedCount === 1 ? 'suggestion' : 'suggestions'}
+                Bring back dismissed suggestions
               </button>
             )}
           </>

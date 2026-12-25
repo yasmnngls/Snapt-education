@@ -174,17 +174,28 @@ export async function restoreBackup(file: Blob): Promise<RestoreResult> {
         result.kept += 1;
         continue;
       }
-      await db.slides.add({ ...slide, imageBlob: await load(image) });
+      const imageBlob = await load(image);
+      const added = await db.transaction('rw', [db.lectures, db.slides], async () => {
+        // The student may have deleted the lecture meanwhile. Its slides would be unreachable.
+        if (!(await db.lectures.get(slide.lectureId))) return false;
+        await db.slides.add({ ...slide, imageBlob });
+        return true;
+      });
       here.add(slide.id);
-      result.added += 1;
+      if (added) result.added += 1;
     }
     if (contents.profile && !(await db.profile.get('local'))) {
       const { sample, ...rest } = contents.profile;
       await db.profile.add({ ...rest, id: 'local', ...(sample ? { sampleBlob: await load(sample) } : {}) });
       result.handwriting = true;
     }
-  } catch {
-    throw new Error('The restore stopped early. Free up some space, then restore the same file again to add the rest.');
+  } catch (error) {
+    const full = error instanceof Error && /QuotaExceeded/.test(`${error.name} ${error.message}`);
+    throw new Error(
+      full
+        ? 'The restore stopped early. Free up some space, then restore the same file again to add the rest.'
+        : 'The restore stopped early. Choose the same file again to add the rest.',
+    );
   }
   return result;
 }

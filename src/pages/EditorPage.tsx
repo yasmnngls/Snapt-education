@@ -216,6 +216,17 @@ function EditorWorkspace({
     [history.annotations],
   );
 
+  const canRestoreDismissed = useMemo(() => {
+    if (!reading || reading.dismissedBlockIds.length === 0) return false;
+    return suggestNotes({
+      blocks: reading.blocks,
+      dismissedBlockIds: [],
+      placedBlockIds: suggested.flatMap((note) => (note.sourceBlockId ? [note.sourceBlockId] : [])),
+      slideWidth: slide.width,
+      slideHeight: slide.height,
+    }).some((draft) => reading.dismissedBlockIds.includes(draft.blockId));
+  }, [history.annotations, reading, slide.height, slide.width]);
+
   const drafts = useMemo(() => {
     if (!reading) return [];
     const placedBlockIds = suggested.flatMap((note) => (note.sourceBlockId ? [note.sourceBlockId] : []));
@@ -628,7 +639,7 @@ function EditorWorkspace({
         onPlace={(draft) => placeDrafts([draft])}
         onPlaceAll={() => placeDrafts(drafts)}
         onDismiss={(draft) => void dismiss(draft.blockId)}
-        dismissedCount={reading?.blocks.filter((block) => reading.dismissedBlockIds.includes(block.id)).length ?? 0}
+        canRestoreDismissed={canRestoreDismissed}
         onRestoreDismissed={() => void restoreDismissed()}
         onUnplace={unplace}
         onRemove={remove}

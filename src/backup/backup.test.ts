@@ -110,6 +110,26 @@ it('backs up a handwriting style without any classes', async () => {
   expect((await db.profile.get('local'))?.styleId).toBe('quick');
 });
 
+it('does not blame storage when the file cannot be read', async () => {
+  const backup = await createBackup();
+  await clear();
+  vi.spyOn(db.slides, 'add').mockRejectedValue(new DOMException('gone', 'NotReadableError'));
+  await expect(restoreBackup(backup)).rejects.toThrow('Choose the same file again');
+});
+
+it('leaves out slides whose lecture is deleted during the restore', async () => {
+  const backup = await createBackup();
+  await clear();
+  const add = db.slides.add.bind(db.slides);
+  vi.spyOn(db.slides, 'add').mockImplementationOnce(((row: SlideRecord) =>
+    add(row).then(async (id) => {
+      await db.lectures.delete('l1');
+      return id;
+    })) as typeof db.slides.add);
+  expect(await restoreBackup(backup)).toMatchObject({ added: 1 });
+  expect(await db.slides.count()).toBe(1);
+});
+
 it('can finish a restore that stopped partway', async () => {
   const backup = await createBackup();
   await clear();

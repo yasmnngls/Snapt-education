@@ -129,7 +129,7 @@ test('dismissed suggestions can be brought back after a reload', async ({ page }
   await expect(notes).toHaveCount(0);
 
   await page.reload();
-  const restore = page.getByRole('button', { name: 'Bring back 2 dismissed suggestions' });
+  const restore = page.getByRole('button', { name: 'Bring back dismissed suggestions' });
   await restore.click();
   await expect(notes).toHaveCount(2);
   await expect(restore).toHaveCount(0);
@@ -158,4 +158,16 @@ test('clearing a placed note on the slide keeps its latest wording and position'
   await expect(card.getByRole('textbox')).toHaveValue('Latest wording');
   await card.getByRole('checkbox').press('Space');
   await expect.poll(() => savedNotes(page)).toEqual([latest]);
+});
+
+test('a removed note that is put back with undo is not offered again', async ({ page }) => {
+  await seedSlide(page);
+  const card = page.locator('.note-card', { hasText: 'Mitosis: division' });
+  const restore = page.getByRole('button', { name: 'Bring back dismissed suggestions' });
+  await card.getByRole('checkbox').press('Space');
+  await card.getByRole('button', { name: 'Remove from slide' }).click();
+  await expect(restore).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).first().click();
+  await expect(card.getByRole('checkbox', { name: 'Take off the slide' })).toBeChecked();
+  await expect(restore).toHaveCount(0);
 });
