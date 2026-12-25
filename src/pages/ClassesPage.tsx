@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import BackupPanel from '../backup/BackupPanel';
 import TopBar from '../components/TopBar';
 import { db, deleteClass } from '../db';
 import type { ClassRecord } from '../types';
@@ -91,6 +92,7 @@ export default function ClassesPage() {
             <button type="submit">Create class</button>
           </div>
         </form>
+        <BackupPanel canBackUp={classes.length > 0} onRestored={refresh} />
       </main>
     </div>
   );

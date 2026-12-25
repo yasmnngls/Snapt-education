@@ -7,3 +7,6 @@ dist
 .env.*
 
 e2e/.artifacts
+
+# Backups hold student slides and notes
+*.snapt
