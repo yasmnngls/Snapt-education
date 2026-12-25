@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import TopBar from '../components/TopBar';
 import { db } from '../db';
@@ -16,7 +16,9 @@ export default function StudyPage() {
   const [index, setIndex] = useState(0);
   const [card, setCard] = useState<Card | null>(null);
   const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+  const [spoken, setSpoken] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const nextButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,7 +37,11 @@ export default function StudyPage() {
   }, [lectureId]);
 
   const slide = slides[index];
-  const notes = useMemo(() => (slide ? writtenNotes(slide.annotations) : []), [slide]);
+  // Numbered from the top of the slide, not in the order they were written.
+  const notes = useMemo(
+    () => (slide ? writtenNotes(slide.annotations).sort((a, b) => a.y - b.y || a.x - b.x) : []),
+    [slide],
+  );
 
   useEffect(() => {
     if (!slide) return;
@@ -60,16 +66,27 @@ export default function StudyPage() {
 
   function go(next: number) {
     setError(null);
-    setShown(new Set());
+    setCard(null);
+    show([]);
     setIndex(next);
+    // Previous turns off on the first slide, which would drop keyboard focus.
+    if (next === 0) nextButton.current?.focus();
+  }
+
+  /** Shows exactly these notes. Screen readers hear the ones that were covered. */
+  function show(ids: string[]) {
+    const next = new Set(ids);
+    setSpoken(
+      notes
+        .filter((note) => next.has(note.id) && !shown.has(note.id))
+        .map((note) => note.text)
+        .join('. '),
+    );
+    setShown(next);
   }
 
   function toggle(noteId: string) {
-    setShown((current) => {
-      const next = new Set(current);
-      if (!next.delete(noteId)) next.add(noteId);
-      return next;
-    });
+    show(shown.has(noteId) ? [...shown].filter((id) => id !== noteId) : [...shown, noteId]);
   }
 
   const alert = error && (
@@ -115,12 +132,15 @@ export default function StudyPage() {
               <button
                 type="button"
                 className="btn-secondary"
-                onClick={() => setShown(new Set(shown.size === notes.length ? [] : notes.map((note) => note.id)))}
+                onClick={() => show(shown.size === notes.length ? [] : notes.map((note) => note.id))}
               >
                 {shown.size === notes.length ? 'Hide all' : 'Show all'}
               </button>
             </div>
             {alert}
+            <p className="sr-only" role="status">
+              {spoken}
+            </p>
             <div
               className="study-slide"
               style={{ aspectRatio: `${slide.width} / ${slide.height}`, ['--slide-ratio' as string]: slide.width / slide.height }}
@@ -155,6 +175,7 @@ export default function StudyPage() {
                 Previous
               </button>
               <button
+                ref={nextButton}
                 type="button"
                 className="btn-primary"
                 onClick={() => (last ? navigate(`/lectures/${lecture.id}`) : go(index + 1))}

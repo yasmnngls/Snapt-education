@@ -69,6 +69,7 @@ test('notes are revealed one at a time, and slides without notes are skipped', a
   await expect(page.getByRole('button', { name: 'Hide note: Copies the nucleus' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Show note 2 of 2' })).toBeVisible();
   await expect(page.getByText('1 of 2 notes shown')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Copies the nucleus' })).toBeAttached();
 
   await page.getByRole('button', { name: 'Show note 2 of 2' }).focus();
   await page.keyboard.press('Enter');
@@ -82,7 +83,8 @@ test('notes are revealed one at a time, and slides without notes are skipped', a
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByText('Slide 2 of 2')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Show note 1 of 1' })).toBeVisible();
-  await page.getByRole('button', { name: 'Previous' }).click();
+  await page.getByRole('button', { name: 'Previous' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Next' })).toBeFocused();
   await expect(page.getByRole('button', { name: /^Show note/ })).toHaveCount(2);
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Finish' }).click();
@@ -111,5 +113,24 @@ test.describe('on a phone', () => {
     await page.touchscreen.tap(box.x + box.width / 2, box.y - 5);
     await expect(page.getByRole('button', { name: 'Hide note: Copies the nucleus' })).toBeVisible();
     expect(await page.evaluate('document.documentElement.scrollWidth')).toBe(375);
+  });
+
+  test('tapping a note shows that note, even when another is close', async ({ page }) => {
+    await openStudy(page);
+    await page.evaluate(`import('/src/db.ts').then(({ db }) => {
+      const note = { type: 'text', x: 820, color: '#2447c6', size: 44.8, styleId: 'neat' };
+      return db.slides.update('s1', { annotations: [
+        { ...note, id: 'low', y: 170, text: 'Lower note' },
+        { ...note, id: 'high', y: 100, text: 'Upper note' },
+      ] });
+    })`);
+    await page.reload();
+    for (const [number, text] of [[1, 'Upper note'], [2, 'Lower note']] as const) {
+      const box = (await page.getByRole('button', { name: `Show note ${number} of 2` }).boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(page.getByRole('button', { name: `Hide note: ${text}` })).toBeVisible();
+      await page.getByRole('button', { name: 'Show all' }).click();
+      await page.getByRole('button', { name: 'Hide all' }).click();
+    }
   });
 });

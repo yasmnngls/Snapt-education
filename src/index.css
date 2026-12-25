@@ -392,7 +392,12 @@ label:focus-within {
 
 .study-cover.is-open { background: transparent; border-color: transparent; }
 
-/* Small notes keep a 44px touch area without covering more of the slide. */
+/* Small notes keep a 44px touch area without covering more of the slide.
+   The cover itself sits above every touch area, so a close neighbour cannot take its taps. */
+.study-slide { isolation: isolate; }
+.study-cover::before { content: ""; position: absolute; inset: 0; z-index: 2; }
+.study-slide .study-cover:active { transform: none; }
+
 .study-cover::after {
   content: "";
   position: absolute;
@@ -400,6 +405,7 @@ label:focus-within {
   bottom: min(0px, calc((100% - 44px) / 2));
   left: min(0px, calc((100% - 44px) / 2));
   right: min(0px, calc((100% - 44px) / 2));
+  z-index: 1;
 }
 
 .queue-status { margin: 0; color: var(--muted); }
