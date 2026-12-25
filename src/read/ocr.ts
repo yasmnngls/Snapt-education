@@ -2,6 +2,9 @@ import { createWorker, type Worker } from 'tesseract.js';
 import { blocksFromLines, type OcrLine } from './suggest';
 import type { DetectedBlock } from '../types';
 
+// Served by the textReader plugin in vite.config.ts.
+const READER_URL = `${import.meta.env.BASE_URL}ocr`;
+
 let workerPromise: Promise<Worker> | null = null;
 let progressListener: ((progress: number) => void) | null = null;
 let chain: Promise<void> = Promise.resolve();
@@ -9,6 +12,10 @@ let chain: Promise<void> = Promise.resolve();
 function reader() {
   if (!workerPromise) {
     workerPromise = createWorker('eng', 1, {
+      workerPath: `${READER_URL}/worker.min.js`,
+      workerBlobURL: false,
+      corePath: READER_URL,
+      langPath: READER_URL,
       logger(message) {
         if (message.status === 'recognizing text') progressListener?.(message.progress);
       },
@@ -46,7 +53,7 @@ export function recognizeSlide(
       );
       return blocksFromLines(lines, slideWidth, slideHeight);
     } catch {
-      throw new Error('Snapt could not read this slide. The reading model downloads once, then stays on this device.');
+      throw new Error('Snapt could not read this slide. Check your connection, then try again.');
     } finally {
       progressListener = null;
     }
