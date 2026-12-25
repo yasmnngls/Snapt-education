@@ -78,8 +78,9 @@ export default function StudyPage() {
     const next = new Set(ids);
     setSpoken(
       notes
-        .filter((note) => next.has(note.id) && !shown.has(note.id))
-        .map((note) => note.text)
+        // Numbered, so two notes with the same words are both announced.
+        .map((note, position) => (next.has(note.id) && !shown.has(note.id) ? `Note ${position + 1}: ${note.text}` : ''))
+        .filter(Boolean)
         .join('. '),
     );
     setShown(next);
