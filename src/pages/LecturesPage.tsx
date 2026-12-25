@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import RenameTitle from '../components/RenameTitle';
 import TopBar from '../components/TopBar';
 import { db, deleteLecture } from '../db';
 import type { ClassRecord, LectureRecord } from '../types';
@@ -54,6 +55,11 @@ export default function LecturesPage() {
     navigate(`/lectures/${created.id}`);
   }
 
+  async function onRename(name: string) {
+    if (!(await db.classes.update(classId, { name }))) throw new Error('This class is no longer on this device.');
+    setCourse((current) => current && { ...current, name });
+  }
+
   async function onDelete(lecture: LectureRecord) {
     if (!window.confirm(`Delete ${lecture.title}? Its slides will be removed from this device.`)) return;
     await deleteLecture(lecture.id);
@@ -74,7 +80,7 @@ export default function LecturesPage() {
     <div className="shell">
       <TopBar crumbs={[{ label: course.name }]} />
       <main className="page">
-        <p className="lead">{course.name}</p>
+        <RenameTitle kind="class" name={course.name} onRename={onRename} />
         <p className="sub">Add a lecture, then capture its slides.</p>
         {error && (
           <p className="alert" role="alert">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Icon from '../components/Icon';
+import RenameTitle from '../components/RenameTitle';
 import SlideThumb from '../components/SlideThumb';
 import TopBar from '../components/TopBar';
 import { db, deleteLecture, moveSlide } from '../db';
@@ -80,6 +81,11 @@ export default function LecturePage() {
     await refresh(lectureId);
   }
 
+  async function onRename(title: string) {
+    if (!(await db.lectures.update(lectureId, { title }))) throw new Error('This lecture is no longer on this device.');
+    setLecture((current) => current && { ...current, title });
+  }
+
   async function onDeleteLecture() {
     if (!lecture) return;
     if (!window.confirm(`Delete ${lecture.title}? Its slides will be removed from this device.`)) return;
@@ -130,6 +136,7 @@ export default function LecturePage() {
         }
       />
       <main className="page page-wide">
+        <RenameTitle kind="lecture" name={lecture.title} onRename={onRename} />
         {error && (
           <p className="alert" role="alert">
             {error}
@@ -150,10 +157,10 @@ export default function LecturePage() {
           {movedId && `Slide moved to position ${slides.findIndex((row) => row.id === movedId) + 1} of ${slides.length}.`}
         </p>
         {slides.length === 0 ? (
-          <>
-            <p className="lead">Add slides from photos, screenshots or a PDF.</p>
-            <p className="sub">Snapt reads them and suggests notes. You approve what goes on each slide.</p>
-          </>
+          <p className="sub">
+            Add slides from photos, screenshots or a PDF. Snapt reads them and suggests notes. You approve what goes on
+            each slide.
+          </p>
         ) : (
           <ul className="slide-strip" ref={stripRef}>
             {slides.map((slide, index) => (

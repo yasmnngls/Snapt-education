@@ -357,6 +357,12 @@ label:focus-within {
 .slide-actions { display: flex; align-items: center; }
 .slide-actions .text-button { margin-right: auto; }
 
+.title-row { display: flex; align-items: flex-start; gap: 0.5rem; }
+.title-row .lead { min-width: 0; overflow-wrap: anywhere; }
+.title-row .icon-btn { flex: none; }
+
+.create-form.rename-form { margin-top: 0; }
+
 .lecture-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 
 .study { padding-top: 1.5rem; }
@@ -1661,6 +1667,7 @@ label:focus-within {
   .swatch::after { content: ""; position: absolute; inset: -0.6rem -0.35rem; }
   .slide-actions .text-button,
   .import-controls button,
+  .rename-form button,
   .study-head button,
   .study-nav button,
   .backup-actions > *,
