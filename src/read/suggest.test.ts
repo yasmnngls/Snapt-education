@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DetectedBlock } from '../types';
+import type { DetectedBlock, Rect } from '../types';
 import { keepBlockIds, suggestNotes } from './suggest';
 
 function line(id: string, y: number, text = 'Mitosis: division of the cell nucleus'): DetectedBlock {
@@ -40,6 +40,23 @@ describe('suggestNotes', () => {
   it('suggests the term from a definition', () => {
     const [note] = suggestNotes({ ...slide, blocks: [line('a', 100)] });
     expect(note).toMatchObject({ text: 'Remember Mitosis', blockId: 'a' });
+  });
+
+  const box = { w: 512, h: 73.6 * 2.6 };
+  const covers = (note: { x: number; y: number }, rect: Rect) =>
+    note.x < rect.x + rect.w && note.x + box.w > rect.x && note.y < rect.y + rect.h && note.y + box.h > rect.y;
+
+  it('places notes clear of drawings', () => {
+    const drawing = { x: 620, y: 60, w: 600, h: 200 };
+    const [note] = suggestNotes({ ...slide, blocks: [line('a', 100)], avoid: [drawing] });
+    expect(covers(note, drawing)).toBe(false);
+  });
+
+  it('picks the least covered spot when every spot is taken', () => {
+    const top = { x: 0, y: 0, w: 1600, h: 640 };
+    const bottom = { x: 0, y: 640, w: 1600, h: 40 };
+    const [note] = suggestNotes({ ...slide, blocks: [line('a', 100)], avoid: [top, bottom] });
+    expect(covers(note, top)).toBe(false);
   });
 
   it('does not bring back a dismissed line', () => {

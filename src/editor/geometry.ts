@@ -1,9 +1,44 @@
+import Konva from 'konva';
 import getStroke from 'perfect-freehand';
 import { fontFamilyFor } from '../hand/styles';
-import type { Annotation, Point, ShapeAnnotation, StrokeAnnotation, TextAnnotation } from '../types';
+import type { Annotation, Point, Rect, ShapeAnnotation, StrokeAnnotation, TextAnnotation } from '../types';
 import { clamp, distance } from './tools';
 
 export const MARK_COLOR = '#cfe0ff';
+
+/** Text settings for a note. The canvas and the export both lay text out with Konva from these. */
+export function noteTextProps(note: TextAnnotation) {
+  return {
+    text: note.text,
+    fontSize: note.size,
+    fontFamily: fontFamilyFor(note.styleId),
+    lineHeight: 1.35,
+    width: note.boxWidth,
+  };
+}
+
+/** The area a drawing covers, or null for text, which is placed separately. */
+export function drawingBounds(annotation: Annotation): Rect | null {
+  if (annotation.type === 'text') return null;
+  const points =
+    annotation.type === 'stroke'
+      ? annotation.points
+      : [
+          { x: annotation.x1, y: annotation.y1 },
+          { x: annotation.x2, y: annotation.y2 },
+        ];
+  if (points.length === 0) return null;
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const point of points) {
+    left = Math.min(left, point.x);
+    top = Math.min(top, point.y);
+    right = Math.max(right, point.x);
+    bottom = Math.max(bottom, point.y);
+  }
+  const highlight = annotation.type === 'stroke' && annotation.tool === 'highlight';
+  const pad = annotation.width * (highlight ? 1.4 : 0.5);
+  return { x: left - pad, y: top - pad, w: right - left + pad * 2, h: bottom - top + pad * 2 };
+}
 
 export function noteExtent(note: TextAnnotation) {
   const charWidth = note.size * 0.46;
@@ -255,51 +290,17 @@ function paintText(ctx: CanvasRenderingContext2D, annotation: TextAnnotation) {
     ctx.lineTo(link.head[1].x, link.head[1].y);
     ctx.stroke();
   }
-  ctx.font = `${annotation.size}px ${fontFamilyFor(annotation.styleId)}`;
-  ctx.textBaseline = 'top';
+  const layout = new Konva.Text(noteTextProps(annotation));
+  const lineHeight = layout.lineHeight() * layout.fontSize();
+  ctx.font = `${layout.fontSize()}px ${layout.fontFamily()}`;
+  ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = annotation.color;
-  if (!annotation.boxWidth) ctx.fillText(annotation.text, annotation.x, annotation.y);
-  else wrapFill(ctx, annotation.text, annotation.x, annotation.y, annotation.boxWidth, annotation.size * 1.35);
+  // Konva centers the font's ascent and descent in each line.
+  const { fontBoundingBoxAscent, fontBoundingBoxDescent } = ctx.measureText('M');
+  const baseline = annotation.y + (fontBoundingBoxAscent - fontBoundingBoxDescent + lineHeight) / 2;
+  layout.textArr.forEach((line, index) => ctx.fillText(line.text, annotation.x, baseline + index * lineHeight));
+  layout.destroy();
   ctx.restore();
-}
-
-function wrapFill(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  maxWidth: number,
-  lineHeight: number,
-) {
-  const words = text.split(/\s+/).filter(Boolean);
-  let line = '';
-  let offset = 0;
-  const paint = (value: string) => {
-    ctx.fillText(value, x, y + offset);
-    offset += lineHeight;
-  };
-  for (const word of words) {
-    const trial = line ? `${line} ${word}` : word;
-    if (ctx.measureText(trial).width <= maxWidth) {
-      line = trial;
-      continue;
-    }
-    if (line) paint(line);
-    if (ctx.measureText(word).width <= maxWidth) {
-      line = word;
-      continue;
-    }
-    let chunk = '';
-    for (const char of word) {
-      const next = chunk + char;
-      if (ctx.measureText(next).width > maxWidth && chunk) {
-        paint(chunk);
-        chunk = char;
-      } else chunk = next;
-    }
-    line = chunk;
-  }
-  if (line) paint(line);
 }
 
 function hitShape(annotation: ShapeAnnotation, point: Point, threshold: number) {

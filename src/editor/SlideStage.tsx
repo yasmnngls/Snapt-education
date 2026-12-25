@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { Ellipse, Group, Image as KonvaImage, Layer, Line, Rect, Stage, Text } from 'react-konva';
 import { fontFamilyFor, loadHandFonts } from '../hand/styles';
 import type { Annotation, DetectedBlock, NoteOrigin, Point, ShapeKind } from '../types';
-import { arrowGeometry, connectorFor, connectorPoints, hitTest, MARK_COLOR, strokeOutline } from './geometry';
+import { arrowGeometry, connectorFor, connectorPoints, hitTest, MARK_COLOR, noteTextProps, strokeOutline } from './geometry';
 import { clamp, strokeWidthFor, textSizeFor, type Tool } from './tools';
 import { fitView, zoomAt, type View } from './view';
 
@@ -708,14 +708,10 @@ function AnnotationShape({ annotation, hidden }: { annotation: Annotation; hidde
           </>
         )}
         <Text
+          {...noteTextProps(annotation)}
           x={annotation.x}
           y={annotation.y}
-          text={annotation.text}
-          fontSize={annotation.size}
-          fontFamily={fontFamilyFor(annotation.styleId)}
-          lineHeight={1.35}
           fill={annotation.color}
-          width={annotation.boxWidth}
           listening={false}
         />
       </Group>

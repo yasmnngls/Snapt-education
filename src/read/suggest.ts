@@ -86,10 +86,8 @@ export function blocksFromLines(lines: OcrLine[], slideWidth: number, slideHeigh
 const SAME_LINE_OVERLAP = 0.5;
 
 function overlapRatio(a: Rect, b: Rect) {
-  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-  if (w <= 0 || h <= 0) return 0;
-  return (w * h) / (a.w * a.h + b.w * b.h - w * h);
+  const shared = sharedArea(a, b);
+  return shared / (a.w * a.h + b.w * b.h - shared);
 }
 
 /**
@@ -113,6 +111,12 @@ export function keepBlockIds(previous: DetectedBlock[], next: DetectedBlock[]): 
     const id = kept.get(index) ?? (oldIds.has(block.id) ? crypto.randomUUID() : block.id);
     return { ...block, id };
   });
+}
+
+function sharedArea(a: Rect, b: Rect) {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
 }
 
 function overlaps(
@@ -145,6 +149,8 @@ function placeBeside(
   for (let index = 0; index < 8; index += 1) {
     spots.push({ x: columnX, y: margin + index * (height + margin) });
   }
+  let leastCovered = { x: columnX, y: margin };
+  let leastArea = Infinity;
   for (const spot of spots) {
     const x = clamp(spot.x, margin, Math.max(margin, slideWidth - boxWidth - margin));
     const y = clamp(spot.y, margin, Math.max(margin, slideHeight - height - margin));
@@ -158,11 +164,17 @@ function placeBeside(
       }),
     );
     if (!blocked && !hitsSlide) return { x, y };
+    const note = { x, y, w: boxWidth, h: height };
+    const area = [...avoid, ...taken.map((other) => ({ ...other, w: boxWidth, h: height }))].reduce(
+      (sum, rect) => sum + sharedArea(note, rect),
+      0,
+    );
+    if (area < leastArea) {
+      leastArea = area;
+      leastCovered = { x, y };
+    }
   }
-  return {
-    x: columnX,
-    y: clamp(margin + taken.length * (height + margin), margin, Math.max(margin, slideHeight - height - margin)),
-  };
+  return leastCovered;
 }
 
 export function suggestNotes(input: {
@@ -170,6 +182,7 @@ export function suggestNotes(input: {
   dismissedBlockIds: string[];
   placedBlockIds: string[];
   taken?: { x: number; y: number }[];
+  avoid?: Rect[];
   slideWidth: number;
   slideHeight: number;
 }): NoteDraft[] {
@@ -191,7 +204,7 @@ export function suggestNotes(input: {
       boxWidth,
       size,
       taken,
-      input.blocks.map((item) => ({ x: item.x, y: item.y, w: item.w, h: item.h })),
+      [...input.blocks.map(rectOf), ...(input.avoid ?? [])],
     );
     taken.push(spot);
     used.add(block.id);
@@ -308,6 +321,7 @@ export function anchorNote(input: {
   text: string;
   blocks: DetectedBlock[];
   taken: { x: number; y: number }[];
+  avoid?: Rect[];
   slideWidth: number;
   slideHeight: number;
   hint?: string;
@@ -328,7 +342,7 @@ export function anchorNote(input: {
   }
   const boxWidth = Math.round(input.slideWidth * 0.32);
   const size = textSizeFor(input.slideWidth, 0);
-  const avoid = input.blocks.map((block) => ({ x: block.x, y: block.y, w: block.w, h: block.h }));
+  const avoid = [...input.blocks.map(rectOf), ...(input.avoid ?? [])];
   if (!best || bestScore === 0) {
     const spot = placeBeside(
       { id: 'margin', text: '', x: 0, y: 0, w: 1, h: 1, confidence: 0 },
