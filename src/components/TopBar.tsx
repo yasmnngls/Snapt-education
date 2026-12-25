@@ -24,12 +24,12 @@ export default function TopBar({
                 {crumb.label}
               </Link>
             ) : (
-              <span key={`${crumb.label}-${index}`}>{crumb.label}</span>
+              <span key={`${crumb.label}-${index}`} aria-current="page">{crumb.label}</span>
             ),
           )}
         </nav>
       )}
-      <div className="topbar-actions">{actions}</div>
+      {actions && <div className="topbar-actions">{actions}</div>}
     </header>
   );
 }

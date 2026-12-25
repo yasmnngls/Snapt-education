@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import Icon from '../components/Icon';
 import RenameTitle from '../components/RenameTitle';
 import TopBar from '../components/TopBar';
 import { db, deleteLecture } from '../db';
@@ -78,17 +79,16 @@ export default function LecturesPage() {
 
   return (
     <div className="shell">
-      <TopBar crumbs={[{ label: course.name }]} />
+      <TopBar crumbs={[{ label: 'Classes', to: '/' }, { label: course.name }]} />
       <main className="page">
         <RenameTitle kind="class" name={course.name} onRename={onRename} />
-        <p className="sub">Add a lecture, then capture its slides.</p>
         {error && (
           <p className="alert" role="alert">
             {error}
           </p>
         )}
         {lectures.length === 0 ? (
-          <p className="empty">No lectures yet.</p>
+          <p className="empty">No lectures yet. Create one, then add its slides.</p>
         ) : (
           <ul className="card-list">
             {lectures.map((lecture) => (
@@ -96,18 +96,23 @@ export default function LecturesPage() {
                 <Link className="card" to={`/lectures/${lecture.id}`}>
                   <span className="card-title">{lecture.title}</span>
                   <span className="card-meta">
-                    {formatWhen(lecture.createdAt)} · {counts[lecture.id] ?? 0} slides
+                    {counts[lecture.id] ?? 0} {counts[lecture.id] === 1 ? 'slide' : 'slides'} · Added {formatWhen(lecture.createdAt)}
                   </span>
                 </Link>
-                <button type="button" className="text-button" onClick={() => void onDelete(lecture)}>
-                  Delete
+                <button
+                  type="button"
+                  className="icon-btn is-danger"
+                  aria-label={`Delete ${lecture.title}`}
+                  onClick={() => void onDelete(lecture)}
+                >
+                  <Icon name="trash" />
                 </button>
               </li>
             ))}
           </ul>
         )}
         <form className="create-form" onSubmit={(event) => void onCreate(event)}>
-          <label htmlFor="lecture-title">Lecture name</label>
+          <label htmlFor="lecture-title">Add a lecture</label>
           <div className="create-row">
             <input
               id="lecture-title"
@@ -119,7 +124,9 @@ export default function LecturesPage() {
                 setError(null);
               }}
             />
-            <button type="submit">Create lecture</button>
+            <button type="submit" className="btn-primary">
+              Create lecture
+            </button>
           </div>
         </form>
       </main>
