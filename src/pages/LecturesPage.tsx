@@ -56,7 +56,7 @@ export default function LecturesPage() {
   }
 
   async function onRename(name: string) {
-    await db.classes.update(classId, { name });
+    if (!(await db.classes.update(classId, { name }))) throw new Error('This class is no longer on this device.');
     setCourse((current) => current && { ...current, name });
   }
 

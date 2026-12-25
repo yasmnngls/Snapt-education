@@ -82,7 +82,7 @@ export default function LecturePage() {
   }
 
   async function onRename(title: string) {
-    await db.lectures.update(lectureId, { title });
+    if (!(await db.lectures.update(lectureId, { title }))) throw new Error('This lecture is no longer on this device.');
     setLecture((current) => current && { ...current, title });
   }
 

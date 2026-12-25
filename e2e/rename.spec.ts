@@ -17,7 +17,7 @@ for (const [what, url, name] of [
     await expect(field).toBeFocused();
     await expect(field).toHaveValue(name);
     await field.fill('Something else');
-    await field.press('Escape');
+    await page.getByRole('button', { name: 'Save' }).press('Escape');
     await expect(heading).toHaveText(name);
     await expect(rename).toBeFocused();
 

@@ -35,7 +35,7 @@ export default function RenameTitle({
       if (trimmed !== name) await onRename(trimmed);
       close();
     } catch {
-      setError('Could not save the name on this device. Free up some space, then try again.');
+      setError('Could not save the name on this device. Reload the page, then try again.');
     }
   }
 
@@ -57,7 +57,13 @@ export default function RenameTitle({
   }
 
   return (
-    <form className="create-form rename-form" onSubmit={(event) => void onSubmit(event)}>
+    <form
+      className="create-form rename-form"
+      onSubmit={(event) => void onSubmit(event)}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') close();
+      }}
+    >
       <label htmlFor="rename">New {kind} name</label>
       <div className="create-row">
         <input
@@ -70,9 +76,6 @@ export default function RenameTitle({
           onChange={(event) => {
             setDraft(event.target.value);
             setError(null);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') close();
           }}
         />
         <button type="submit">Save</button>
