@@ -1,7 +1,10 @@
 import type { NormCrop, Rotation } from '../types';
 
 const WORK_MAX = 4096;
-const OUTPUT_MAX = 2400;
+/** Longest side of a saved slide image, in pixels. */
+export const OUTPUT_MAX = 2400;
+
+export type SlideImage = { blob: Blob; width: number; height: number };
 
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -32,6 +35,12 @@ export function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png', qual
       quality,
     );
   });
+}
+
+/** Frees a canvas's pixels now. Phones run out of canvas memory if this waits for garbage collection. */
+export function releaseCanvas(canvas: HTMLCanvasElement) {
+  canvas.width = 0;
+  canvas.height = 0;
 }
 
 function rotatedSize(width: number, height: number, rotation: Rotation) {
@@ -98,7 +107,11 @@ export function clampCrop(crop: NormCrop): NormCrop {
   };
 }
 
-export async function prepareSlideImage(image: HTMLImageElement, rotation: Rotation, crop: NormCrop) {
+export async function prepareSlideImage(
+  image: HTMLImageElement,
+  rotation: Rotation,
+  crop: NormCrop,
+): Promise<SlideImage> {
   const fitted = scaleSource(image);
   const rotated = rotatedSize(fitted.width, fitted.height, rotation);
   const framed = clampCrop(crop);
@@ -115,6 +128,7 @@ export async function prepareSlideImage(image: HTMLImageElement, rotation: Rotat
   rotatedCtx.imageSmoothingEnabled = true;
   rotatedCtx.imageSmoothingQuality = 'high';
   paintRotated(rotatedCtx, fitted.canvas, rotation, rotated.width, rotated.height);
+  releaseCanvas(fitted.canvas);
 
   const longest = Math.max(cropW, cropH);
   const outputScale = longest > OUTPUT_MAX ? OUTPUT_MAX / longest : 1;
@@ -128,6 +142,10 @@ export async function prepareSlideImage(image: HTMLImageElement, rotation: Rotat
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(rotatedCanvas, cropX, cropY, cropW, cropH, 0, 0, width, height);
-  const blob = await canvasToBlob(canvas);
-  return { blob, width, height };
+  releaseCanvas(rotatedCanvas);
+  try {
+    return { blob: await canvasToBlob(canvas), width, height };
+  } finally {
+    releaseCanvas(canvas);
+  }
 }

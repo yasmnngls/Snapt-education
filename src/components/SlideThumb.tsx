@@ -8,5 +8,5 @@ export default function SlideThumb({ slide }: { slide: SlideRecord }) {
     setUrl(next);
     return () => URL.revokeObjectURL(next);
   }, [slide]);
-  return <img src={url ?? undefined} alt="" />;
+  return <img src={url ?? undefined} alt="" loading="lazy" decoding="async" />;
 }

@@ -316,7 +316,9 @@ label:focus-within {
   color: var(--muted);
 }
 
-.dropzone input { display: none; }
+/* Hidden from view but still reachable with the keyboard. */
+.dropzone { position: relative; }
+.dropzone input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 
 .alert {
   background: #fdeeea;
@@ -351,6 +353,23 @@ label:focus-within {
   border: 1px solid var(--line);
   box-shadow: var(--shadow-sm);
 }
+
+.slide-actions { display: flex; align-items: center; }
+.slide-actions .text-button { margin-right: auto; }
+
+.queue-status { margin: 0; color: var(--muted); }
+
+.import-status {
+  display: grid;
+  justify-items: start;
+  gap: 0.2rem;
+  margin: 1.5rem 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.import-status:empty { margin: 0; }
+
+.alert ul { margin: 0.35rem 0 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
 
 .button-link { margin-top: 0.5rem; }
 
@@ -1589,6 +1608,8 @@ label:focus-within {
   .zoom-pill button { min-width: 44px; height: 44px; }
   .swatch { position: relative; margin: 0 0.35rem; }
   .swatch::after { content: ""; position: absolute; inset: -0.6rem -0.35rem; }
+  .slide-actions .text-button,
+  .import-controls button,
   .backup-actions > *,
   .panel-body .block { min-height: 44px; }
   .chip { min-height: 44px; padding: 0.55rem 0.85rem; }

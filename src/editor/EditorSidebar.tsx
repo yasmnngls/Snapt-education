@@ -68,7 +68,7 @@ export default function EditorSidebar({
       {lecture && (
         <Link to={`/lectures/${lecture.id}/capture`} className="side-add">
           <Icon name="plus" />
-          Add slide
+          Add slides
         </Link>
       )}
     </aside>

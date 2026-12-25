@@ -18,8 +18,8 @@ import { inkColorFromSample } from '../hand/ink';
 import { loadHandProfile, saveHandProfile } from '../hand/profile';
 import { handStyle } from '../hand/styles';
 import ReviewPanel, { type PanelTab } from '../read/ReviewPanel';
-import { recognizeSlide } from '../read/ocr';
-import { draftToPreview, keepBlockIds, noteFromDraft, suggestNotes, type NoteDraft } from '../read/suggest';
+import { readSlide } from '../read/readSlide';
+import { draftToPreview, noteFromDraft, suggestNotes, type NoteDraft } from '../read/suggest';
 import type {
   Annotation,
   ClassRecord,
@@ -268,24 +268,13 @@ function EditorWorkspace({
     };
   }, [chatDraft, inkColor, slide.width, style.id]);
 
-  async function readSlide(): Promise<DetectedBlock[] | null> {
+  async function readThisSlide(again = false): Promise<DetectedBlock[] | null> {
     if (readingJob.current) return readingJob.current;
     const job = (async () => {
       setReadError(null);
       setProgress(0);
       try {
-        const found = await recognizeSlide(slide.imageBlob, slide.width, slide.height, setProgress);
-        // Merge with the saved reading: the student may have reopened the slide and dismissed notes meanwhile.
-        const next = await db.transaction('rw', db.slides, async () => {
-          const saved = (await db.slides.get(slide.id))?.reading;
-          const merged: SlideReading = {
-            blocks: keepBlockIds(saved?.blocks ?? [], found),
-            dismissedBlockIds: saved?.dismissedBlockIds ?? [],
-            readAt: Date.now(),
-          };
-          await db.slides.update(slide.id, { reading: merged, updatedAt: Date.now() });
-          return merged;
-        });
+        const next = await readSlide(slide.id, { again, onProgress: setProgress });
         setReading(next);
         setSiblings((rows) => rows.map((row) => (row.id === slide.id ? { ...row, reading: next } : row)));
         return next.blocks;
@@ -307,7 +296,7 @@ function EditorWorkspace({
   useEffect(() => {
     if (autoRead.current || slide.reading) return;
     autoRead.current = true;
-    void readSlide();
+    void readThisSlide();
   }, [slide.reading]);
 
   function chatNoteDraft(draft: ChatDraft): NoteDraft {
@@ -339,7 +328,7 @@ function EditorWorkspace({
     setMessages((current) => [...current, { id: crypto.randomUUID(), role: 'user', text }]);
     setChatBusy(true);
     try {
-      const blocks = reading ? reading.blocks : ((await readSlide()) ?? []);
+      const blocks = reading ? reading.blocks : ((await readThisSlide()) ?? []);
       const taken = [...textNotes, ...drafts].map((note) => ({ x: note.x, y: note.y }));
       const result = assist({
         message: text,
@@ -644,7 +633,7 @@ function EditorWorkspace({
         onUnplace={unplace}
         onRemove={remove}
         onEditPlaced={editPlaced}
-        onReread={() => void readSlide()}
+        onReread={() => void readThisSlide(true)}
         onSample={(file) => void onSample(file)}
         sheet={{
           active: sheetActive,
