@@ -4,6 +4,7 @@ import Icon from '../components/Icon';
 import SlideThumb from '../components/SlideThumb';
 import TopBar from '../components/TopBar';
 import { db, deleteLecture, moveSlide } from '../db';
+import { writtenNotes } from '../editor/geometry';
 import { downloadBlob, lectureToPdf, safeName } from '../export/exportSlide';
 import { useReadingQueue } from '../read/useReadingQueue';
 import type { ClassRecord, LectureRecord, SlideRecord } from '../types';
@@ -190,9 +191,16 @@ export default function LecturePage() {
             ))}
           </ul>
         )}
-        <Link className="button-link" to={`/lectures/${lecture.id}/capture`}>
-          Add slides
-        </Link>
+        <div className="lecture-actions">
+          <Link className="button-link" to={`/lectures/${lecture.id}/capture`}>
+            Add slides
+          </Link>
+          {slides.some((slide) => writtenNotes(slide.annotations).length > 0) && (
+            <Link className="button-link ghost-link" to={`/lectures/${lecture.id}/study`}>
+              Study
+            </Link>
+          )}
+        </div>
       </main>
     </div>
   );
