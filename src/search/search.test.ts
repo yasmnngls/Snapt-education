@@ -68,10 +68,19 @@ it('ignores capitals, accents and extra spaces', async () => {
   expect(await find('   ')).toEqual([]);
 });
 
+it('matches text however it was typed', async () => {
+  await db.slides.add(slide('s11', 11, ['Newton’s law, CO₂ and eﬃcient heat', 'がくせい']));
+  for (const query of ["newton's", 'newton’s', 'co2', 'efficient']) {
+    expect((await find(query)).map((result) => result.id)).toEqual(['s11']);
+  }
+  // Voicing marks make a different word, unlike accents.
+  expect(await find('かくせい')).toEqual([]);
+});
+
 it('leaves out suggestions the student has not accepted', async () => {
   expect(await find('unaccepted')).toEqual([]);
 });
 
-it('counts slides that have not been read', async () => {
-  expect((await loadSearchEntries()).unread).toBe(1);
+it('counts slides that have not been read, and names their lectures', async () => {
+  expect((await loadSearchEntries()).unread).toEqual({ count: 1, lectures: ['Cell division'] });
 });

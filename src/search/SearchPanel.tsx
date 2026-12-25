@@ -1,15 +1,24 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { ClassRecord } from '../types';
 import { loadSearchEntries, search } from './search';
 
 const MAX_RESULTS = 50;
 
+function unreadNote({ count, lectures }: { count: number; lectures: string[] }) {
+  if (count === 0) return '';
+  const others = lectures.length - 2;
+  const where = lectures.slice(0, 2).join(', ') + (others > 0 ? ` and ${others} more` : '');
+  return count === 1
+    ? `1 slide in ${where} has not been read yet. Open the lecture to include it.`
+    : `${count} slides in ${where} have not been read yet. Open the lecture to include them.`;
+}
+
 /** Searches everything on the device. `classes` changes when the saved data does. */
 export default function SearchPanel({ classes }: { classes: ClassRecord[] }) {
-  // Kept in the address, so going back from a result returns to the results.
-  const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState(params.get('q') ?? '');
+  const navigate = useNavigate();
+  const saved: unknown = useLocation().state?.search;
+  const [query, setQuery] = useState(typeof saved === 'string' ? saved : '');
   const [loaded, setLoaded] = useState<Awaited<ReturnType<typeof loadSearchEntries>> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const active = query.trim() !== '';
@@ -34,9 +43,9 @@ export default function SearchPanel({ classes }: { classes: ClassRecord[] }) {
   const searched = useDeferredValue(query);
   const results = useMemo(() => (loaded ? search(loaded.entries, searched) : []), [loaded, searched]);
 
-  function onChange(value: string) {
-    setQuery(value);
-    setParams(value.trim() ? { q: value } : {}, { replace: true });
+  /** Lets Back return to these results. Not kept in the address, which a reload would send to the server. */
+  function rememberSearch() {
+    navigate('.', { replace: true, state: { search: query } });
   }
 
   let summary = '';
@@ -56,7 +65,7 @@ export default function SearchPanel({ classes }: { classes: ClassRecord[] }) {
           value={query}
           autoComplete="off"
           placeholder="Mitosis"
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => setQuery(event.target.value)}
         />
       </div>
       {error && active && (
@@ -65,20 +74,14 @@ export default function SearchPanel({ classes }: { classes: ClassRecord[] }) {
         </p>
       )}
       <p className="search-summary" role="status">
-        {summary}
+        {summary && <span>{summary}</span>}
+        {active && loaded && loaded.unread.count > 0 && <span>{unreadNote(loaded.unread)}</span>}
       </p>
-      {active && loaded && loaded.unread > 0 && (
-        <p className="search-summary">
-          {loaded.unread === 1 ? '1 slide has' : `${loaded.unread} slides have`} not been read yet, so{' '}
-          {loaded.unread === 1 ? 'its' : 'their'} text is not included. Open the lecture to read{' '}
-          {loaded.unread === 1 ? 'it' : 'them'}.
-        </p>
-      )}
       {active && results.length > 0 && (
         <ul className="card-list search-results" aria-label="Search results">
           {results.slice(0, MAX_RESULTS).map((result) => (
             <li key={result.id}>
-              <Link className="card" to={result.to}>
+              <Link className="card" to={result.to} onClick={rememberSearch}>
                 <span className="card-title">{result.text}</span>
                 <span className="card-meta">{result.place}</span>
               </Link>

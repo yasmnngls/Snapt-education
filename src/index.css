@@ -368,6 +368,7 @@ label:focus-within {
 
 .search-summary { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.9rem; }
 .search-summary:empty { margin: 0; }
+.search-summary span { display: block; }
 .search-results { margin: 0.75rem 0 0; }
 .search-results li { grid-template-columns: minmax(0, 1fr); }
 .search-results .card { overflow-wrap: anywhere; }
