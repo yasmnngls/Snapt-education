@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Ellipse, Group, Image as KonvaImage, Layer, Line, Rect, Stage, Text } from 'react-konva';
 import { fontFamilyFor, loadHandFonts } from '../hand/styles';
-import type { Annotation, DetectedBlock, NoteOrigin, Point, ShapeKind } from '../types';
+import type { Annotation, DetectedBlock, NoteOrigin, Point, ShapeKind, TextAnnotation } from '../types';
 import { arrowGeometry, connectorFor, connectorPoints, hitTest, MARK_COLOR, noteTextProps, strokeOutline } from './geometry';
 import { clamp, strokeWidthFor, textSizeFor, type Tool } from './tools';
 import { fitView, zoomAt, type View } from './view';
@@ -50,6 +50,7 @@ type Gesture = StrokeGesture | ShapeGesture | EraseGesture | MoveTextGesture | P
 
 type Editing = {
   id: string;
+  original: string;
   draft: string;
   fresh: boolean;
   checkpointed: boolean;
@@ -77,6 +78,8 @@ type SlideStageProps = {
   focusId: string | null;
   onCommit: (next: Annotation[]) => void;
   onReplace: (next: Annotation[]) => void;
+  /** A note was removed by deleting its text. It is passed with the wording it had before. */
+  onCleared: (note: TextAnnotation) => void;
   onCheckpoint: () => void;
   onDraftDirty: (dirty: boolean) => void;
 };
@@ -96,6 +99,7 @@ export default function SlideStage({
   focusId,
   onCommit,
   onReplace,
+  onCleared,
   onCheckpoint,
   onDraftDirty,
 }: SlideStageProps) {
@@ -276,6 +280,7 @@ export default function SlideStage({
         const size = textSizeFor(width, sizeIndex);
         setEditing({
           id: crypto.randomUUID(),
+          original: '',
           draft: '',
           fresh: true,
           checkpointed: true,
@@ -301,6 +306,7 @@ export default function SlideStage({
       if (note?.type === 'text') {
         setEditing({
           id: note.id,
+          original: note.text,
           draft: note.text,
           fresh: false,
           checkpointed: false,
@@ -465,6 +471,8 @@ export default function SlideStage({
         ]);
       }
     } else if (!trimmed && current.checkpointed) {
+      const cleared = annotationsRef.current.find((annotation) => annotation.id === current.id);
+      if (cleared?.type === 'text') onCleared({ ...cleared, text: current.original });
       onReplace(annotationsRef.current.filter((annotation) => annotation.id !== current.id));
     }
     setEditing(null);

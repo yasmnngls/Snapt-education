@@ -119,3 +119,43 @@ test('an erased note goes back to being a suggestion at its latest position', as
   await card.getByRole('checkbox').press('Space');
   await expect.poll(() => savedNotes(page)).toEqual([moved]);
 });
+
+test('dismissed suggestions can be brought back after a reload', async ({ page }) => {
+  await seedSlide(page);
+  const notes = page.getByRole('textbox', { name: 'Note text' });
+  await page.getByRole('button', { name: 'Dismiss suggestion' }).first().click();
+  await expect(notes).toHaveCount(1);
+  await page.getByRole('button', { name: 'Dismiss suggestion' }).first().click();
+  await expect(notes).toHaveCount(0);
+
+  await page.reload();
+  const restore = page.getByRole('button', { name: 'Bring back 2 dismissed suggestions' });
+  await restore.click();
+  await expect(notes).toHaveCount(2);
+  await expect(restore).toHaveCount(0);
+  await page.reload();
+  await expect(notes).toHaveCount(2);
+});
+
+test('clearing a placed note on the slide keeps its latest wording and position', async ({ page }) => {
+  await seedSlide(page);
+  const card = page.locator('.note-card', { hasText: 'Mitosis: division' });
+  await card.getByRole('checkbox').press('Space');
+  await expect.poll(() => savedNotes(page)).toHaveLength(1);
+  await card.getByRole('textbox').fill('Latest wording');
+  await card.getByRole('textbox').blur();
+  await dragNote(page, -60, 90);
+  const [latest] = await savedNotes(page);
+  expect(latest.text).toBe('Latest wording');
+
+  const at = await notePoint(page);
+  await page.mouse.click(at.x, at.y);
+  const editor = page.locator('.text-editor');
+  await editor.fill('Latest');
+  await editor.fill('');
+  await editor.blur();
+  await expect.poll(() => savedNotes(page)).toHaveLength(0);
+  await expect(card.getByRole('textbox')).toHaveValue('Latest wording');
+  await card.getByRole('checkbox').press('Space');
+  await expect.poll(() => savedNotes(page)).toEqual([latest]);
+});

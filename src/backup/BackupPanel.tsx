@@ -40,12 +40,13 @@ export default function BackupPanel({ canBackUp, onRestored }: { canBackUp: bool
     return run(
       'restore',
       async () => {
-        const { added, kept } = await restoreBackup(file);
-        await onRestored();
+        // Refresh even if it stops early, so the page shows what was added.
+        const { added, kept, handwriting } = await restoreBackup(file).finally(onRestored);
         const already = kept > 0 ? ` ${slideCount(kept)} already on this device ${kept === 1 ? 'was' : 'were'} left as is.` : '';
-        return `Restored ${slideCount(added)}.${already}`;
+        const parts = [added > 0 || !handwriting ? slideCount(added) : '', handwriting ? 'your handwriting style' : ''];
+        return `Restored ${parts.filter(Boolean).join(' and ')}.${already}`;
       },
-      'Could not restore the backup. This device may be low on space.',
+      'Could not restore the backup. Try again.',
     );
   }
 

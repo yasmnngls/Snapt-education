@@ -378,14 +378,26 @@ function EditorWorkspace({
     await saveReading({ ...reading, dismissedBlockIds: [...reading.dismissedBlockIds, blockId] });
   }
 
-  /** Commits a change, and lets suggested notes it takes off the slide return as they were. */
+  async function restoreDismissed() {
+    if (!reading) return;
+    try {
+      await saveReading({ ...reading, dismissedBlockIds: [] });
+    } catch {
+      setReadError('Could not save on this device. Free up some space, then try again.');
+    }
+  }
+
+  /** Lets suggested notes that leave the slide return as suggestions the way they were. */
+  function keepEdits(notes: TextAnnotation[]) {
+    const edits = notes
+      .filter((note) => note.origin === 'suggested' && note.sourceBlockId)
+      .map(({ sourceBlockId, text, x, y }) => [`suggest-${sourceBlockId}`, { text, x, y }]);
+    if (edits.length > 0) setDraftEdits((current) => ({ ...current, ...Object.fromEntries(edits) }));
+  }
+
   function commitKeepingEdits(next: Annotation[]) {
     const left = new Set(next.map((annotation) => annotation.id));
-    const removed = suggested.filter((note) => note.sourceBlockId && !left.has(note.id));
-    if (removed.length > 0) {
-      const edits = removed.map(({ sourceBlockId, text, x, y }) => [`suggest-${sourceBlockId}`, { text, x, y }]);
-      setDraftEdits((current) => ({ ...current, ...Object.fromEntries(edits) }));
-    }
+    keepEdits(suggested.filter((note) => !left.has(note.id)));
     history.commit(next);
   }
 
@@ -394,7 +406,7 @@ function EditorWorkspace({
   }
 
   function remove(note: TextAnnotation) {
-    history.commit(history.annotations.filter((annotation) => annotation.id !== note.id));
+    unplace(note);
     if (note.origin === 'suggested' && note.sourceBlockId) void dismiss(note.sourceBlockId);
   }
 
@@ -591,6 +603,7 @@ function EditorWorkspace({
             focusId={chatPreview ? 'chat-draft' : focusId}
             onCommit={commitKeepingEdits}
             onReplace={history.replace}
+            onCleared={(note) => keepEdits([note])}
             onCheckpoint={history.checkpoint}
             onDraftDirty={setDraftDirty}
           />
@@ -615,6 +628,8 @@ function EditorWorkspace({
         onPlace={(draft) => placeDrafts([draft])}
         onPlaceAll={() => placeDrafts(drafts)}
         onDismiss={(draft) => void dismiss(draft.blockId)}
+        dismissedCount={reading?.blocks.filter((block) => reading.dismissedBlockIds.includes(block.id)).length ?? 0}
+        onRestoreDismissed={() => void restoreDismissed()}
         onUnplace={unplace}
         onRemove={remove}
         onEditPlaced={editPlaced}

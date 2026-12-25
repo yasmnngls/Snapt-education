@@ -1589,7 +1589,8 @@ label:focus-within {
   .zoom-pill button { min-width: 44px; height: 44px; }
   .swatch { position: relative; margin: 0 0.35rem; }
   .swatch::after { content: ""; position: absolute; inset: -0.6rem -0.35rem; }
-  .backup-actions > * { min-height: 44px; }
+  .backup-actions > *,
+  .panel-body .block { min-height: 44px; }
   .chip { min-height: 44px; padding: 0.55rem 0.85rem; }
   .note-check { width: 24px; height: 24px; }
   .note-check::before { content: ""; position: absolute; inset: -10px; }
