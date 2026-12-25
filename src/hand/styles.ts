@@ -35,11 +35,12 @@ export function fontFamilyFor(styleId: string | undefined) {
   return style ? `"${style.family}", cursive` : MARK_FONT;
 }
 
-export async function loadHandFonts(styleIds: (string | undefined)[]) {
+/** Loads the fonts for these styles. Pass the text too, because accented and non-Latin letters are separate files. */
+export async function loadHandFonts(styleIds: (string | undefined)[], text = '') {
   const families = new Set<string>(['Atkinson Hyperlegible']);
   for (const styleId of styleIds) {
     const style = HAND_STYLES.find((item) => item.id === styleId);
     if (style) families.add(style.family);
   }
-  await Promise.all([...families].map((family) => document.fonts.load(`32px "${family}"`)));
+  await Promise.all([...families].map((family) => document.fonts.load(`32px "${family}"`, `A${text}`)));
 }

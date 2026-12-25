@@ -17,6 +17,26 @@ export function noteTextProps(note: TextAnnotation) {
   };
 }
 
+/** The notes on a slide that have words in them. */
+export function writtenNotes(annotations: Annotation[]) {
+  return annotations.filter((item): item is TextAnnotation => item.type === 'text' && item.text.trim() !== '');
+}
+
+/** The area a note's text covers. Its font must be loaded first, with `loadHandFonts`. */
+export function noteBox(note: TextAnnotation): Rect {
+  const layout = new Konva.Text(noteTextProps(note));
+  // Letters reach outside their line, up to 22% of the size for Kalam's j.
+  const pad = note.size * 0.3;
+  const box = {
+    x: note.x - pad,
+    y: note.y - pad,
+    w: layout.getTextWidth() + pad * 2,
+    h: layout.textArr.length * note.size * layout.lineHeight() + pad * 2,
+  };
+  layout.destroy();
+  return box;
+}
+
 /** The area a drawing covers, or null for text, which is placed separately. */
 export function drawingBounds(annotation: Annotation): Rect | null {
   if (annotation.type === 'text') return null;

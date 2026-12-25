@@ -357,6 +357,57 @@ label:focus-within {
 .slide-actions { display: flex; align-items: center; }
 .slide-actions .text-button { margin-right: auto; }
 
+.lecture-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+
+.study { padding-top: 1.5rem; }
+
+.study-head,
+.study-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+
+.study-head p { margin: 0; display: grid; gap: 0.1rem; }
+.study-head span { color: var(--muted); font-size: 0.9rem; }
+
+.study-slide {
+  position: relative;
+  width: min(100%, calc((100dvh - 15rem) * var(--slide-ratio, 1.5)));
+  min-width: min(100%, 18rem);
+  margin: 1rem auto;
+  overflow: hidden;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+.study-slide img { display: block; width: 100%; height: 100%; }
+
+.study-cover {
+  position: absolute;
+  padding: 0;
+  border: 1px dashed var(--blue-ink);
+  border-radius: 6px;
+  background: var(--select);
+  cursor: pointer;
+}
+
+.study-cover.is-open { background: transparent; border-color: transparent; }
+
+/* Small notes keep a 44px touch area without covering more of the slide.
+   The cover itself sits above every touch area, so a close neighbour cannot take its taps. */
+.study-slide { isolation: isolate; }
+.study-cover::before { content: ""; position: absolute; inset: 0; z-index: 2; }
+.study-slide .study-cover:active { transform: none; }
+
+.study-cover::after {
+  content: "";
+  position: absolute;
+  top: min(0px, calc((100% - 44px) / 2));
+  bottom: min(0px, calc((100% - 44px) / 2));
+  left: min(0px, calc((100% - 44px) / 2));
+  right: min(0px, calc((100% - 44px) / 2));
+  z-index: 1;
+}
+
 .queue-status { margin: 0; color: var(--muted); }
 
 .import-status {
@@ -1610,6 +1661,8 @@ label:focus-within {
   .swatch::after { content: ""; position: absolute; inset: -0.6rem -0.35rem; }
   .slide-actions .text-button,
   .import-controls button,
+  .study-head button,
+  .study-nav button,
   .backup-actions > *,
   .panel-body .block { min-height: 44px; }
   .chip { min-height: 44px; padding: 0.55rem 0.85rem; }

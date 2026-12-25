@@ -1,5 +1,5 @@
 import { PDFDocument } from 'pdf-lib';
-import { canvasToBlob, loadImage } from '../capture/prepareSlide';
+import { canvasToBlob, loadImage, releaseCanvas } from '../capture/prepareSlide';
 import { drawAnnotation } from '../editor/geometry';
 import { loadHandFonts } from '../hand/styles';
 import type { Annotation } from '../types';
@@ -12,19 +12,24 @@ type SlideImage = {
 };
 
 export async function renderSlidePng(slide: SlideImage) {
-  await loadHandFonts(slide.annotations.map((annotation) => (annotation.type === 'text' ? annotation.styleId : undefined)));
+  const notes = slide.annotations.filter((annotation) => annotation.type === 'text');
+  await loadHandFonts(
+    notes.map((note) => note.styleId),
+    notes.map((note) => note.text).join(''),
+  );
   const url = URL.createObjectURL(slide.imageBlob);
+  const canvas = document.createElement('canvas');
   try {
     const image = await loadImage(url);
-    const canvas = document.createElement('canvas');
     canvas.width = slide.width;
     canvas.height = slide.height;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Could not export this slide.');
     ctx.drawImage(image, 0, 0, slide.width, slide.height);
     for (const annotation of slide.annotations) drawAnnotation(ctx, annotation);
-    return canvasToBlob(canvas);
+    return await canvasToBlob(canvas);
   } finally {
+    releaseCanvas(canvas);
     URL.revokeObjectURL(url);
   }
 }
