@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 export const SLIDE = { width: 1600, height: 900 };
 
@@ -52,4 +52,26 @@ export async function savedNotes(page: Page): Promise<{ text: string; x: number;
     const { db } = await import('/src/db.ts');
     return (await db.slides.get('s1')).annotations.map(({ text, x, y }) => ({ text, x, y }));
   })()`);
+}
+
+/** Screen position inside the first saved note, with the slide at its default zoom. */
+export async function notePoint(page: Page) {
+  const [note] = await savedNotes(page);
+  const box = (await page.locator('.stage-wrap').boundingBox())!;
+  const scale = Math.min(box.width / SLIDE.width, box.height / SLIDE.height) * 0.94;
+  return {
+    x: box.x + (box.width - SLIDE.width * scale) / 2 + (note.x + 40) * scale,
+    y: box.y + (box.height - SLIDE.height * scale) / 2 + (note.y + 30) * scale,
+  };
+}
+
+/** Drags the first saved note by screen pixels and waits until the move is saved. */
+export async function dragNote(page: Page, dx: number, dy: number) {
+  const [before] = await savedNotes(page);
+  const { x, y } = await notePoint(page);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await savedNotes(page))[0]?.y).not.toBe(before.y);
 }

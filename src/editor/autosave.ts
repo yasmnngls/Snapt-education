@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Annotation } from '../types';
+import type { SlideRecord } from '../types';
 import { db } from '../db';
 
 export type SaveStatus = 'saved' | 'saving' | 'unsaved';
 
-export function useAutosave(slideId: string, annotations: Annotation[]) {
+type SlideWork = Required<Pick<SlideRecord, 'annotations' | 'draftEdits'>>;
+
+export function useAutosave(slideId: string, { annotations, draftEdits }: SlideWork) {
+  const work: SlideWork = { annotations, draftEdits };
   const [status, setStatus] = useState<SaveStatus>('saved');
   const [error, setError] = useState<string | null>(null);
-  const savedJson = useRef(JSON.stringify(annotations));
-  const latest = useRef(annotations);
+  const savedJson = useRef(JSON.stringify(work));
+  const latest = useRef(work);
   const writing = useRef(false);
   const mounted = useRef(true);
-  latest.current = annotations;
+  latest.current = work;
 
   async function flush() {
     if (writing.current) return;
@@ -21,7 +24,7 @@ export function useAutosave(slideId: string, annotations: Annotation[]) {
     writing.current = true;
     if (mounted.current) setStatus('saving');
     try {
-      await db.slides.update(slideId, { annotations: snapshot, updatedAt: Date.now() });
+      await db.slides.update(slideId, { ...snapshot, updatedAt: Date.now() });
       savedJson.current = json;
       if (mounted.current) {
         setError(null);
@@ -47,7 +50,7 @@ export function useAutosave(slideId: string, annotations: Annotation[]) {
   }, []);
 
   useEffect(() => {
-    const json = JSON.stringify(annotations);
+    const json = JSON.stringify(work);
     if (json === savedJson.current) return;
     setStatus('unsaved');
     const handle = window.setTimeout(() => {
@@ -57,7 +60,7 @@ export function useAutosave(slideId: string, annotations: Annotation[]) {
       window.clearTimeout(handle);
       void flush();
     };
-  }, [annotations, slideId]);
+  }, [annotations, draftEdits, slideId]);
 
   useEffect(() => {
     function onLeave() {

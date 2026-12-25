@@ -20,16 +20,16 @@ import ReviewPanel, { type PanelTab } from '../read/ReviewPanel';
 import { recognizeSlide } from '../read/ocr';
 import { draftToPreview, keepBlockIds, noteFromDraft, suggestNotes, type NoteDraft } from '../read/suggest';
 import type {
+  Annotation,
   ClassRecord,
   DetectedBlock,
+  DraftEdit,
   HandProfile,
   LectureRecord,
   SlideReading,
   SlideRecord,
   TextAnnotation,
 } from '../types';
-
-type DraftEdit = Partial<Pick<NoteDraft, 'text' | 'x' | 'y'>>;
 
 const TOOLS: { id: Tool; label: string; shortcut: string }[] = [
   { id: 'pan', label: 'Move', shortcut: 'M' },
@@ -87,7 +87,8 @@ function EditorWorkspace({
   course: ClassRecord | null;
 }) {
   const history = useAnnotationHistory(slide.annotations);
-  const { status, error } = useAutosave(slide.id, history.annotations);
+  const [draftEdits, setDraftEdits] = useState<Record<string, DraftEdit>>(slide.draftEdits ?? {});
+  const { status, error } = useAutosave(slide.id, { annotations: history.annotations, draftEdits });
   const [tool, setTool] = useState<Tool>('text');
   const [color, setColor] = useState<string>(COLORS[0].value);
   const [sizeIndex, setSizeIndex] = useState(1);
@@ -103,7 +104,6 @@ function EditorWorkspace({
   const [focusId, setFocusId] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
-  const [draftEdits, setDraftEdits] = useState<Record<string, DraftEdit>>({});
   const [chatBusy, setChatBusy] = useState(false);
   const [chatDraft, setChatDraft] = useState<ChatDraft | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -365,12 +365,19 @@ function EditorWorkspace({
     await saveReading({ ...reading, dismissedBlockIds: [...reading.dismissedBlockIds, blockId] });
   }
 
-  function unplace(note: TextAnnotation) {
-    if (note.sourceBlockId) {
-      const { text, x, y } = note;
-      setDraftEdits((current) => ({ ...current, [`suggest-${note.sourceBlockId}`]: { text, x, y } }));
+  /** Commits a change, and lets suggested notes it takes off the slide return as they were. */
+  function commitKeepingEdits(next: Annotation[]) {
+    const left = new Set(next.map((annotation) => annotation.id));
+    const removed = suggested.filter((note) => note.sourceBlockId && !left.has(note.id));
+    if (removed.length > 0) {
+      const edits = removed.map(({ sourceBlockId, text, x, y }) => [`suggest-${sourceBlockId}`, { text, x, y }]);
+      setDraftEdits((current) => ({ ...current, ...Object.fromEntries(edits) }));
     }
-    history.commit(history.annotations.filter((annotation) => annotation.id !== note.id));
+    history.commit(next);
+  }
+
+  function unplace(note: TextAnnotation) {
+    commitKeepingEdits(history.annotations.filter((annotation) => annotation.id !== note.id));
   }
 
   function remove(note: TextAnnotation) {
@@ -569,7 +576,7 @@ function EditorWorkspace({
             detected={tab === 'text' ? (reading?.blocks ?? null) : null}
             previews={[...previews, ...(chatPreview ? [chatPreview] : [])]}
             focusId={chatPreview ? 'chat-draft' : focusId}
-            onCommit={history.commit}
+            onCommit={commitKeepingEdits}
             onReplace={history.replace}
             onCheckpoint={history.checkpoint}
             onDraftDirty={setDraftDirty}

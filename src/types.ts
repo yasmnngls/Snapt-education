@@ -59,6 +59,9 @@ export type SlideReading = {
   readAt: number;
 };
 
+/** A student's changes to a suggestion that is not on the slide. */
+export type DraftEdit = { text?: string; x?: number; y?: number };
+
 export type HandProfile = {
   id: 'local';
   styleId: string;
@@ -92,6 +95,8 @@ export type SlideRecord = {
   height: number;
   annotations: Annotation[];
   reading?: SlideReading;
+  /** Keyed by suggestion id. Missing on slides saved before this existed. */
+  draftEdits?: Record<string, DraftEdit>;
   createdAt: number;
   updatedAt: number;
 };

@@ -1,22 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { BLOCKS, SLIDE, savedNotes, seedSlide, stubReading } from './seed';
+import { BLOCKS, dragNote, notePoint, savedNotes, seedSlide, stubReading } from './seed';
 
 test('a moved note returns to where the student left it', async ({ page }) => {
   await seedSlide(page);
   const card = page.getByRole('listitem').filter({ hasText: 'Mitosis: division' }).filter({ has: page.getByRole('checkbox') });
   await card.getByRole('checkbox').press('Space');
   await expect.poll(() => savedNotes(page)).toHaveLength(1);
-  const [before] = await savedNotes(page);
-
-  const box = (await page.locator('.stage-wrap').boundingBox())!;
-  const scale = Math.min(box.width / SLIDE.width, box.height / SLIDE.height) * 0.94;
-  const x = box.x + (box.width - SLIDE.width * scale) / 2 + (before.x + 40) * scale;
-  const y = box.y + (box.height - SLIDE.height * scale) / 2 + (before.y + 30) * scale;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x - 60, y + 90, { steps: 6 });
-  await page.mouse.up();
-  await expect.poll(async () => (await savedNotes(page))[0].y).toBeGreaterThan(before.y + 50);
+  await dragNote(page, -60, 90);
   const [moved] = await savedNotes(page);
 
   await card.getByRole('checkbox').press('Space');
@@ -93,4 +83,39 @@ test('a slow reading keeps a dismissal made after leaving and coming back', asyn
   await page.evaluate('window.finishReading()');
   await expect.poll(async () => (await reading()).readAt).toBeGreaterThan(1);
   expect((await reading()).dismissedBlockIds).toEqual(['a']);
+});
+
+test('wording and position of an unticked suggestion survive a reload', async ({ page }) => {
+  await seedSlide(page);
+  const toggle = page.locator('.note-card').first().getByRole('checkbox');
+  await toggle.press('Space');
+  await expect.poll(() => savedNotes(page)).toHaveLength(1);
+  await dragNote(page, -60, 90);
+  const [moved] = await savedNotes(page);
+  await page.locator('.note-card', { hasText: 'On the slide' }).getByRole('checkbox').press('Space');
+  await expect.poll(() => savedNotes(page)).toHaveLength(0);
+  const card = page.locator('.note-card', { hasText: 'Mitosis: division' });
+  await card.getByRole('textbox').fill('Splits into two');
+  await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
+
+  await page.reload();
+  await expect(card.getByRole('textbox')).toHaveValue('Splits into two');
+  await card.getByRole('checkbox').press('Space');
+  await expect.poll(() => savedNotes(page)).toEqual([{ ...moved, text: 'Splits into two' }]);
+});
+
+test('an erased note goes back to being a suggestion at its latest position', async ({ page }) => {
+  await seedSlide(page);
+  const card = page.locator('.note-card', { hasText: 'Mitosis: division' });
+  await card.getByRole('checkbox').press('Space');
+  await expect.poll(() => savedNotes(page)).toHaveLength(1);
+  await dragNote(page, -60, 90);
+  const [moved] = await savedNotes(page);
+
+  await page.getByRole('button', { name: 'Erase' }).click();
+  const at = await notePoint(page);
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => savedNotes(page)).toHaveLength(0);
+  await card.getByRole('checkbox').press('Space');
+  await expect.poll(() => savedNotes(page)).toEqual([moved]);
 });
